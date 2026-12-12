@@ -2,113 +2,138 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDashboard } from "@/hooks/use-dashboard";
-import { modelsFor, projectFor } from "@/lib/filters";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useDashboardFilters } from "@/features/dashboard/hooks/use-dashboard-filters";
+import { cleared } from "@/features/dashboard/hooks/query";
+
+function Search({ initial }: { initial: string }) {
+  const { update } = useDashboard();
+  const [value, setValue] = useState(initial);
+  const [previous, setPrevious] = useState(initial);
+  if (initial !== previous) {
+    setPrevious(initial);
+    setValue(initial);
+  }
+  useEffect(() => {
+    if (value === initial) return;
+    const timer = setTimeout(() => update({ query: value }, true), 300);
+    return () => clearTimeout(timer);
+  }, [value, initial, update]);
+  return (
+    <label className="field">
+      Search sessions
+      <input
+        type="search"
+        value={value}
+        placeholder="Session ID"
+        onChange={(event) => setValue(event.target.value)}
+      />
+    </label>
+  );
+}
 
 export function Filters({ search = false }: { search?: boolean }) {
-  const { source, params, update } = useDashboard();
-  const options: Record<string, [string, string[]]> = {
-    model: [
-      "Model",
-      [
-        ...modelsFor(source).map((model) => model.id),
-        ...(source.turns.some(({ modelId }) => modelId === null) ||
-        source.usage.some(({ modelId }) => modelId === null)
-          ? ["unknown"]
-          : []),
-      ],
-    ],
-    project: [
-      "Project",
-      [...new Set(source.sessions.map((session) => projectFor(session)?.directory ?? "unknown"))],
-    ],
-    status: ["Status", ["Running", "Idle", "Unknown"]],
-    effort: [
-      "Reasoning effort",
-      [...new Set(source.turns.map((turn) => turn.effort ?? "unknown"))],
-    ],
-    tool: [
-      "Tool",
-      [
-        ...new Set(
-          source.events.flatMap((event) => (event.type === "tool-call" ? [event.tool!] : [])),
-        ),
-      ],
-    ],
-  };
+  const { params, update } = useDashboard();
+  const agent = params.get("agent");
+  const previousAgent = useRef(agent);
+  const query = useDashboardFilters(agent);
+  const data = query.data;
+  const { labels, options } = useMemo(() => {
+    const labels: Record<string, string> = { unknown: "Unknown" };
+    for (const model of data?.models ?? [])
+      labels[model.id] = model.name + " · " + (model.agentId === "codex" ? "Codex" : "Claude Code");
+    for (const project of data?.projects ?? [])
+      labels[project.id] = project.name + " · " + project.directory;
+    const options: Record<string, [string, string[]]> = {
+      model: ["Model", data?.models.map((m) => m.id) ?? []],
+      project: ["Project", data?.projects.map((p) => p.id) ?? []],
+      status: ["Status", data?.statuses ?? []],
+      effort: ["Reasoning effort", [...(data?.efforts ?? [])]],
+      tool: ["Tool", [...(data?.tools ?? [])]],
+    };
+    if (data)
+      for (const [key, unknown] of Object.entries(data.unknown))
+        if (unknown && !options[key][1].includes("unknown")) options[key][1].push("unknown");
+    return { labels, options };
+  }, [data]);
+  useEffect(() => {
+    if (previousAgent.current === agent || !data) return;
+    previousAgent.current = agent;
+    const changes: Record<string, string[]> = {};
+    for (const [key, [, values]] of Object.entries(options)) {
+      const selected = params.getAll(key);
+      const valid = selected.filter((value) => values.includes(value));
+      if (valid.length !== selected.length) changes[key] = valid;
+    }
+    if (Object.keys(changes).length) update(changes, true);
+  }, [agent, params, options, update, data]);
+  const initial = params.get("query") ?? "";
   return (
-    <div className="table-filters">
-      {search && (
-        <label className="field">
-          Search sessions
-          <input
-            type="search"
-            value={params.get("query") ?? ""}
-            placeholder="Session ID"
-            onChange={(e) => update({ query: e.target.value }, true)}
-          />
-        </label>
+    <>
+      {query.isError && (
+        <p role="alert" className="form-error">
+          Couldn’t refresh filter options.{" "}
+          <Button variant="ghost" onClick={() => void query.refetch()}>
+            Retry filters
+          </Button>
+        </p>
       )}
-      {Object.entries(options).map(([key, [title, values]]) => {
-        const selected = params.getAll(key);
-        return (
-          <div key={key} className="field">
-            <span>{title}</span>
-            <Popover>
-              <PopoverTrigger
-                aria-label={title + " filter"}
-                className="flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-lg border bg-card px-2.5 text-left font-normal outline-none transition-colors hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 aria-expanded:bg-muted/50"
-              >
-                <span className="truncate">
-                  {selected.length > 1 ? selected.length + " selected" : (selected[0] ?? "All")}
-                </span>
-                <ChevronDown size={14} />
-              </PopoverTrigger>
-              <PopoverContent
-                align="start"
-                className="grid h-auto max-h-[min(16rem,var(--available-height))] w-max min-w-44 max-w-[calc(100vw-1rem)] gap-1 overflow-x-hidden overflow-y-auto border bg-card p-2 ring-0"
-              >
-                {values.map((value) => (
-                  <label
-                    key={value}
-                    className="flex min-w-0 cursor-pointer items-start gap-2 rounded px-2 py-1 text-left hover:bg-muted"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(value)}
-                      onChange={(e) =>
-                        update({
-                          [key]: e.target.checked
-                            ? [...selected, value]
-                            : selected.filter((item) => item !== value),
-                        })
-                      }
-                    />
-                    <span className="min-w-0 break-words">
-                      {value === "unknown" ? "Unknown" : value}
-                    </span>
-                  </label>
-                ))}
-                {!values.length && <p>No options available</p>}
-              </PopoverContent>
-            </Popover>
-          </div>
-        );
-      })}
-      <Button
-        variant="ghost"
-        onClick={() =>
-          update({
-            query: null,
-            model: null,
-            project: null,
-            status: null,
-            effort: null,
-            tool: null,
-          })
-        }
-      >
-        Clear filters
-      </Button>
-    </div>
+      <div className="table-filters">
+        {search && <Search initial={initial} />}
+        {Object.entries(options).map(([key, [title, values]]) => {
+          const selected = params.getAll(key);
+          return (
+            <div key={key} className="field">
+              <span>{title}</span>
+              <Popover>
+                <PopoverTrigger
+                  aria-label={title + " filter"}
+                  className="flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-lg border bg-card px-2.5 text-left font-normal outline-none transition-colors hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 aria-expanded:bg-muted/50"
+                >
+                  <span className="truncate">
+                    {selected.length
+                      ? selected.length + " selected"
+                      : query.isPending
+                        ? "Loading…"
+                        : "All"}
+                  </span>
+                  <ChevronDown size={14} />
+                </PopoverTrigger>
+                <PopoverContent
+                  align="start"
+                  className="grid h-auto max-h-[min(16rem,var(--available-height))] w-max min-w-44 max-w-[calc(100vw-1rem)] gap-1 overflow-x-hidden overflow-y-auto border bg-card p-2 ring-0"
+                >
+                  {values.map((value) => (
+                    <label
+                      key={value}
+                      className="flex min-w-0 cursor-pointer items-start gap-2 rounded px-2 py-1 text-left hover:bg-muted"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(value)}
+                        onChange={(e) =>
+                          update({
+                            [key]: e.target.checked
+                              ? [...selected, value]
+                              : selected.filter((item) => item !== value),
+                          })
+                        }
+                      />
+                      <span className="min-w-0 break-words">
+                        {Object.hasOwn(labels, value) ? labels[value] : value}
+                      </span>
+                    </label>
+                  ))}
+                  {!values.length && <p>No options available</p>}
+                </PopoverContent>
+              </Popover>
+            </div>
+          );
+        })}
+        <Button variant="ghost" onClick={() => update({ ...cleared, query: null })}>
+          Clear filters
+        </Button>
+      </div>
+    </>
   );
 }

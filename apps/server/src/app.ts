@@ -1,3 +1,9 @@
+import { SessionService } from "./services/session.service.ts";
+import { SessionRepository } from "./repositories/session.repository.ts";
+import { SessionController } from "./controllers/session.controller.ts";
+import { DashboardService } from "./services/dashboard.service.ts";
+import { DashboardRepository } from "./repositories/dashboard.repository.ts";
+import { DashboardController } from "./controllers/dashboard.controller.ts";
 import express, { type Express } from "express";
 import { findPackageJSON } from "node:module";
 import { dirname, resolve } from "node:path";
@@ -26,10 +32,16 @@ export function createApp(db: DashboardDatabase, sync = new SyncService(db)): Ex
   );
 
   const ingestion = new IngestionController(sync);
+  const dashboard = new DashboardController(new DashboardService(new DashboardRepository(db)));
+  const session = new SessionController(new SessionService(new SessionRepository(db)));
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json());
-  app.use("/api", apiRoutes(health, agents, onboarding, ingestion), notFoundMiddleware);
+  app.use(
+    "/api",
+    apiRoutes(health, agents, onboarding, ingestion, dashboard, session),
+    notFoundMiddleware,
+  );
   if (env.NODE_ENV === "production") {
     const manifest = findPackageJSON(import.meta.url);
     if (!manifest) throw new Error("Server package directory unavailable");

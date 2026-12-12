@@ -35,7 +35,7 @@ const pages = [
     paths.overview,
     "Overview",
     LayoutDashboard,
-    "Track usage, costs, and activity across your coding agents.",
+    "Track token usage and activity across your coding agents.",
   ],
   [paths.sessions, "Sessions", SquareTerminal, "Search and inspect your coding agent sessions."],
   [
@@ -152,8 +152,17 @@ function Dates() {
 export function Shell() {
   const { pathname } = useLocation();
   const { id } = useParams();
-  const { configuration, ingestion, sync, params, link, update, refresh, refreshing, refreshFailed } =
-    useDashboard();
+  const {
+    configuration,
+    ingestion,
+    sync,
+    params,
+    link,
+    update,
+    refresh,
+    refreshing,
+    refreshFailed,
+  } = useDashboard();
   const agentOptions = [
     { value: "all", label: "All agents" },
     ...configuration.sources.map((agent) => ({ value: agent.agentId, label: agent.name })),

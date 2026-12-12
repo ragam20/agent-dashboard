@@ -2,13 +2,13 @@ import { Link } from "react-router";
 import { Folder } from "lucide-react";
 import { TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { Panel, AgentBadge, Empty, DashboardTable, Cost, Tokens } from "@/components/dashboard";
-import { useDashboard } from "@/hooks/use-dashboard";
+import { useLegacyDashboard } from "@/hooks/use-dashboard";
 import { paths } from "@/config/paths";
 import { timestamp } from "@/lib/dates";
 import { projectRows } from "@/lib/analytics";
 
 export default function Projects() {
-  const { scope, prices, link } = useDashboard();
+  const { scope, prices, link } = useLegacyDashboard();
   const rows = projectRows(scope, prices);
   return (
     <Panel title="Project usage" description="Grouped by working directory." table>

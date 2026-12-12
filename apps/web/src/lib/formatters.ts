@@ -18,3 +18,8 @@ export const duration = (seconds: number | null) => {
   const rounded = Math.round(seconds);
   return rounded < 60 ? rounded + "s" : Math.floor(rounded / 60) + "m " + (rounded % 60) + "s";
 };
+
+export const tokenCount = (value: string | null) =>
+  value === null ? "N/A" : BigInt(value).toLocaleString("en-US");
+export const activityTime = (at: number | null) =>
+  at === null ? "Unknown" : new Date(at).toLocaleString();

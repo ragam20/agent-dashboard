@@ -11,7 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import claude from "@/assets/claude-mark.svg";
-import { compact, count, money, percentage } from "@/lib/formatters";
+import { compact, count, money, percentage, tokenCount } from "@/lib/formatters";
 import { categories, keys, percent, type Metrics } from "@/lib/pricing";
 import type { Status } from "@/types/dashboard";
 
@@ -191,13 +191,17 @@ export function DashboardTable({
     </Table>
   );
 }
-export function Bars({ items }: { items: { name: string; value: number; to?: string }[] }) {
+export function Bars({
+  items,
+}: {
+  items: { id?: string; name: string; value: number | string; partial?: boolean; to?: string }[];
+}) {
   if (!items.length) return <Empty />;
-  const maximum = Math.max(...items.map((item) => item.value), 1);
+  const maximum = Math.max(...items.map((item) => Number(item.value)), 1);
   return (
     <ul className="bar-list">
       {items.map((item) => (
-        <li key={item.name}>
+        <li key={item.id ?? item.name}>
           <div className="bar-label">
             <span className="break-all">
               {item.to ? (
@@ -208,10 +212,13 @@ export function Bars({ items }: { items: { name: string; value: number; to?: str
                 item.name
               )}
             </span>
-            <span className="mono">{compact(item.value)}</span>
+            <span className="mono break-all">
+              {typeof item.value === "string" ? tokenCount(item.value) : compact(item.value)}
+              {item.partial && <span className="partial"> Partial</span>}
+            </span>
           </div>
           <div className="bar-track">
-            <span style={{ width: (item.value * 100) / maximum + "%" }} />
+            <span style={{ width: (Number(item.value) * 100) / maximum + "%" }} />
           </div>
         </li>
       ))}

@@ -9,13 +9,37 @@ import {
 } from "recharts";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { buckets, timestamp } from "@/lib/dates";
-import { useDashboard } from "@/hooks/use-dashboard";
+import { useLegacyDashboard } from "@/hooks/use-dashboard";
 import { usageMetrics } from "@/lib/pricing";
-import { money, compact } from "@/lib/formatters";
+import type { OverviewData } from "@/types/overview";
+import { money, compact, tokenCount } from "@/lib/formatters";
 import { Empty, DashboardTable } from "./dashboard";
 
-export function Trend({ cost = false }: { cost?: boolean }) {
-  const { scope, prices, period } = useDashboard();
+export function Trend({ cost = false, data }: { cost?: boolean; data?: OverviewData }) {
+  if (!data) return <LegacyTrend cost={cost} />;
+  if (!data.trend.length)
+    return (
+      <Empty title="No token usage in this period" hint="Try a different date range or filter." />
+    );
+  const { granularity, timezone } = data.period;
+  const label = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    ...(granularity === "hour"
+      ? { hour: "numeric" }
+      : granularity === "month"
+        ? { month: "short", year: "numeric" }
+        : { month: "short", day: "numeric" }),
+  });
+  const points = data.trend.map((row) => ({
+    ...row,
+    label: label.format(row.at),
+    value: Number(row.tokens),
+    exact: tokenCount(row.tokens),
+  }));
+  return <Chart points={points} cost={false} />;
+}
+function LegacyTrend({ cost }: { cost: boolean }) {
+  const { scope, prices, period } = useLegacyDashboard();
   const points = buckets(scope.usage, period).map(({ at, label, rows }) => {
     const metrics = usageMetrics(rows, prices);
     const value =
@@ -31,6 +55,15 @@ export function Trend({ cost = false }: { cost?: boolean }) {
       />
     );
   }
+  return <Chart points={points} cost={cost} />;
+}
+function Chart({
+  points,
+  cost,
+}: {
+  points: { at: number; label: string; partial: boolean; value: number | null; exact?: string }[];
+  cost: boolean;
+}) {
   const format = cost ? money : compact;
   const title = cost ? "Estimated API cost" : "Total tokens";
   return (
@@ -59,7 +92,7 @@ export function Trend({ cost = false }: { cost?: boolean }) {
                 <div className="rounded-lg border bg-card p-3 text-xs">
                   {timestamp(point.at)}
                   <br />
-                  {title} · {format(point.value)} {point.partial ? "(partial)" : ""}
+                  {title} · {point.exact ?? format(point.value)} {point.partial ? "(partial)" : ""}
                 </div>
               ) : null;
             }}
@@ -91,7 +124,7 @@ export function Trend({ cost = false }: { cost?: boolean }) {
                 <TableRow key={point.at}>
                   <TableCell>{timestamp(point.at)}</TableCell>
                   <TableCell className="numeric">
-                    {point.value === null ? "N/A" : format(point.value)}{" "}
+                    {point.value === null ? "N/A" : (point.exact ?? format(point.value))}{" "}
                     {point.partial && point.value !== null ? "partial" : ""}
                   </TableCell>
                 </TableRow>

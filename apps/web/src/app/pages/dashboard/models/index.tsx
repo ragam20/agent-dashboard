@@ -3,14 +3,14 @@ import { Link } from "react-router";
 import { TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { AgentBadge, Cost, Empty, Panel, DashboardTable, Tokens } from "@/components/dashboard";
 import { Export } from "@/components/export";
-import { useDashboard } from "@/hooks/use-dashboard";
+import { useLegacyDashboard } from "@/hooks/use-dashboard";
 import { paths } from "@/config/paths";
 import { modelsFor } from "@/lib/filters";
 import { percentage } from "@/lib/formatters";
 import { keys, usageMetrics } from "@/lib/pricing";
 
 export default function Models() {
-  const { scope, source, prices, global, link, now } = useDashboard();
+  const { scope, source, prices, global, link, now } = useLegacyDashboard();
   const unknown = usageMetrics(
     scope.usage.filter((row) => row.modelId === null),
     prices,

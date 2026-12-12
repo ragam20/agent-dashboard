@@ -15,13 +15,13 @@ import { Trend } from "@/components/trend";
 import { Filters } from "@/components/filters";
 import { Export } from "@/components/export";
 import { paths } from "@/config/paths";
-import { useDashboard } from "@/hooks/use-dashboard";
+import { useLegacyDashboard } from "@/hooks/use-dashboard";
 import { activityMetrics, usageBy } from "@/lib/analytics";
 import { count, duration, percentage } from "@/lib/formatters";
 
 const groups = { token: "Token", model: "Model", cost: "Cost", activity: "Activity" };
 export default function Analytics() {
-  const { scope, params, prices, link } = useDashboard();
+  const { scope, params, prices, link } = useLegacyDashboard();
   const tab = params.get("group") ?? "token";
   const group = Object.hasOwn(groups, tab) ? tab : "token";
   const totals = activityMetrics(scope, prices);

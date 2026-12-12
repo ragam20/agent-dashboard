@@ -1,3 +1,7 @@
+import type { SessionController } from "../controllers/session.controller.ts";
+import { sessionRoutes } from "./session.route.ts";
+import type { DashboardController } from "../controllers/dashboard.controller.ts";
+import { dashboardRoutes } from "./dashboard.route.ts";
 import { Router } from "express";
 import type { IAgentController } from "../controllers/agent.controller.ts";
 import type { IHealthController } from "../controllers/health.controller.ts";
@@ -12,6 +16,8 @@ export function apiRoutes(
   agents: IAgentController,
   onboarding: OnboardingController,
   ingestion: IngestionController,
+  dashboard: DashboardController,
+  sessions: SessionController,
 ): Router {
   const router = Router();
   router.use("/health", healthRoutes(health));
@@ -20,5 +26,7 @@ export function apiRoutes(
   router.post("/ingestion", ingestion.run);
   router.get("/sync/status", ingestion.status);
   router.post("/sync/rescan", ingestion.run);
+  router.use("/dashboard", dashboardRoutes(dashboard));
+  router.use("/sessions", sessionRoutes(sessions));
   return router;
 }

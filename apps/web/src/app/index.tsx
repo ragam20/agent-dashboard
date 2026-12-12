@@ -5,7 +5,7 @@ import { env } from "@/config/env";
 import { paths } from "@/config/paths";
 import { getOnboarding, onboardingKey } from "@/features/onboarding/api/get-onboarding";
 import { useIngestion } from "@/features/ingestion/hooks/use-ingestion";
-import type { Scope, Prices } from "@/types/dashboard";
+
 import { DashboardContext, useDashboardState, type WorkspaceState } from "@/hooks/use-dashboard";
 import { Shell } from "@/components/layout/shell";
 import Onboarding from "./pages/onboarding";
@@ -26,9 +26,6 @@ const client = new QueryClient({
     mutations: { networkMode: "always" },
   },
 });
-const emptyScope: Scope = { sessions: [], turns: [], usage: [], events: [] };
-const emptyPrices: Prices = {};
-
 function Dashboard(props: WorkspaceState) {
   const state = useDashboardState(props);
   const location = useLocation();
@@ -97,8 +94,6 @@ function Workspace() {
   if (!data.completed) return <Navigate to={paths.onboarding} replace />;
   return (
     <Dashboard
-      source={emptyScope}
-      prices={emptyPrices}
       configuration={data}
       ingestion={ingestion}
       now={dataUpdatedAt}
