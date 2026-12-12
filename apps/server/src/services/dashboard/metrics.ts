@@ -26,11 +26,8 @@ export class Tokens {
   get partial() {
     return this.missing.size > 0;
   }
-  ratio() {
-    const input = this.total - this.sums.output;
-    if (!input || ["input", "cacheRead", "cacheWrite"].some((key) => this.missing.has(key)))
-      return null;
-    return Number((this.sums.cacheRead * 1000000n + input / 2n) / input) / 10000;
+  incomplete(key: (typeof categories)[number]) {
+    return this.missing.has(key);
   }
   breakdown() {
     const value = (key: (typeof categories)[number]) =>

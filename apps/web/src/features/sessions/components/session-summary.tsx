@@ -1,3 +1,4 @@
+import { EstimatedCost, CacheSavings, PricingCoverage, ConfigurePricing } from "@/components/cost";
 import { Link, useLocation } from "react-router";
 import { DashboardTable, Facts, Panel, StatusBadge } from "@/components/dashboard";
 import { TableCell, TableHead, TableRow } from "@/components/ui/table";
@@ -83,7 +84,7 @@ export function SessionSummary({ session: s }: { session: SessionDetail }) {
         </Panel>
         <Panel
           table
-          title="Token usage"
+          title="Token usage and cost"
           description="The branch total includes this session and all its descendants."
         >
           <DashboardTable
@@ -108,7 +109,29 @@ export function SessionSummary({ session: s }: { session: SessionDetail }) {
                 <Total tokens={s.treeTokens} />
               </TableCell>
             </TableRow>
+            {(
+              [
+                ["Estimated cost", EstimatedCost],
+                ["Cache savings", CacheSavings],
+                ["Pricing coverage", PricingCoverage],
+              ] as const
+            ).map(([label, Value]) => (
+              <TableRow key={label}>
+                <TableHead scope="row">{label}</TableHead>
+                <TableCell className="numeric">
+                  <Value cost={s.cost} />
+                </TableCell>
+                <TableCell className="numeric">
+                  <Value cost={s.treeCost} />
+                </TableCell>
+              </TableRow>
+            ))}
           </DashboardTable>
+          {s.treeCost.missingPricing && (
+            <div className="px-6 py-3">
+              <ConfigurePricing cost={s.treeCost} />
+            </div>
+          )}
           {(s.tokens.partial || s.treeTokens.partial) && (
             <p className="panel-footnote px-6 pb-4">
               Partial totals include only known token counts.

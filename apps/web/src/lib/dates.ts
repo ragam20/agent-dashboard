@@ -1,16 +1,11 @@
 import {
   addDays,
-  addHours,
-  addMonths,
-  addWeeks,
   differenceInCalendarDays,
   format,
   isValid,
   parseISO,
   startOfDay,
-  startOfHour,
   startOfMonth,
-  startOfWeek,
 } from "date-fns";
 
 export const presets = {
@@ -23,7 +18,6 @@ export const presets = {
 };
 export type Period = { start: number; end: number };
 export const dateKey = (at: number) => format(at, "yyyy-MM-dd");
-export const timestamp = (at: number) => format(at, "MMM d, yyyy, HH:mm");
 export const inPeriod = (at: number, period: Period | null) =>
   !period || (at >= period.start && at < period.end);
 export function periodFor(params: URLSearchParams, now: number): Period | null {
@@ -56,30 +50,4 @@ export function previous(period: Period) {
     start: +addDays(period.start, -differenceInCalendarDays(period.end, period.start)),
     end: period.start,
   };
-}
-
-export function buckets<T extends { at: number }>(records: T[], period: Period | null) {
-  if (!records.length) return [];
-  const times = records.map((row) => row.at);
-  const start = period?.start ?? +startOfDay(Math.min(...times));
-  const end = period?.end ?? +addDays(startOfDay(Math.max(...times)), 1);
-  const days = differenceInCalendarDays(end, start);
-  const hourly = days === 1;
-  const advance = hourly ? addHours : days <= 30 ? addDays : days <= 90 ? addWeeks : addMonths;
-  const align = (at: number) =>
-    +(hourly
-      ? startOfHour(at)
-      : days <= 30
-        ? startOfDay(at)
-        : days <= 90
-          ? startOfWeek(at, { weekStartsOn: 1 })
-          : startOfMonth(at));
-  const groups = new Map<number, T[]>();
-  for (let at = align(start); at < end; at = +advance(at, 1)) groups.set(at, []);
-  records.forEach((row) => groups.get(align(row.at))?.push(row));
-  return Array.from(groups, ([at, rows]) => ({
-    at,
-    rows,
-    label: format(at, hourly ? "HH:mm" : days > 90 ? "MMM yy" : "MMM d"),
-  }));
 }

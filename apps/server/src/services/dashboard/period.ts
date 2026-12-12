@@ -64,3 +64,10 @@ export function calendar(
   }
   return { period: { start, end, timezone, granularity }, starts };
 }
+
+export function previousPeriod(bounds: Period, timezone: string): Period {
+  if (!bounds) return null;
+  const start = new TZDate(bounds.start, timezone);
+  const days = differenceInCalendarDays(new TZDate(bounds.end, timezone), start);
+  return { start: +startOfDay(addDays(start, -days)), end: bounds.start };
+}

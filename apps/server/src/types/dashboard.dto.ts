@@ -22,18 +22,20 @@ const zone = z
     }
   }, "Invalid time zone");
 export const profile = z.object({ agent: z.enum(agentIds).optional() });
-export const dashboardQuery = profile
+export const globalQuery = profile
   .extend({
     range: z.enum(["today", "last7", "last30", "month", "all", "custom"]).default("last7"),
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
     timezone: zone.default(Intl.DateTimeFormat().resolvedOptions().timeZone),
-    project: many(id),
-    model: many(id),
-    status: many(z.enum(statuses)),
-    effort: many(name),
-    tool: many(name),
   })
   .refine((q) => q.range !== "custom" || !!(q.from && q.to), "Select both dates")
   .refine((q) => !q.from || !q.to || q.from <= q.to, "Start date must not follow end date");
+export const dashboardQuery = globalQuery.safeExtend({
+  project: many(id),
+  model: many(id),
+  status: many(z.enum(statuses)),
+  effort: many(name),
+  tool: many(name),
+});
 export type DashboardQuery = z.infer<typeof dashboardQuery>;

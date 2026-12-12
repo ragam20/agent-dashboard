@@ -1,3 +1,5 @@
+import { DeleteSessionDialog } from "@/features/sessions/components/delete-session-dialog";
+import { EstimatedCost, PricingCoverage } from "@/components/cost";
 import { useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router";
 import { ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
@@ -44,6 +46,10 @@ export default function Sessions() {
   }, [loaded, listPosition, positionKey]);
   const page = data?.pagination.page ?? 1;
   const pages = data?.pagination.totalPages ?? 0;
+  useEffect(() => {
+    if (data && !query.isFetching && page > Math.max(1, pages))
+      update({ page: String(Math.max(1, pages)) }, true);
+  }, [data, query.isFetching, page, pages, update]);
   const key = params.get("sort") ?? "lastActivity";
   const sort = (Object.hasOwn(sortable, key) ? key : "lastActivity") as keyof typeof sortable;
   const ascending = params.get("order") === "asc";
@@ -105,6 +111,10 @@ export default function Sessions() {
                     </button>
                   </TableHead>
                 ))}
+                <TableHead scope="col" className="numeric">
+                  Estimated cost
+                </TableHead>
+                <TableHead scope="col">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -146,6 +156,15 @@ export default function Sessions() {
                     <TableCell className="numeric mono">
                       {tokenCount(row.tokens)}
                       {row.partial && <span className="partial"> Partial</span>}
+                    </TableCell>
+                    <TableCell className="numeric">
+                      <EstimatedCost cost={row.cost} />
+                      <div className="text-xs muted">
+                        <PricingCoverage cost={row.cost} />
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <DeleteSessionDialog session={row} />
                     </TableCell>
                   </TableRow>
                 );

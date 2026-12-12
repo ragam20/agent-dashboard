@@ -1,6 +1,5 @@
 import type { Prices, Scope, Usage } from "@/types/dashboard";
 import { usageMetrics } from "./pricing";
-import { slice, projectFor } from "./filters";
 
 export function groupBy<T>(items: T[], key: (row: T) => string | null) {
   const groups = new Map<string, T[]>();
@@ -40,14 +39,4 @@ export function activityMetrics(scope: Scope, prices: Prices) {
       : null,
     lastActivity: Math.max(...[...usage, ...turns, ...events].map((row) => row.at)),
   };
-}
-export function projectRows(scope: Scope, prices: Prices) {
-  return groupBy(scope.sessions, (session) => projectFor(session)?.directory ?? null)
-    .map(({ name, rows }) => ({
-      directory: name,
-      name: projectFor(rows[0])?.name ?? "Unknown",
-      agents: [...new Set(rows.map((row) => row.agentId))],
-      ...activityMetrics(slice(scope, rows), prices),
-    }))
-    .sort((a, b) => b.tokens - a.tokens);
 }

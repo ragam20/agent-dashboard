@@ -1,3 +1,6 @@
+import { pagination } from "./dashboard/pagination.ts";
+import { Cost, PriceBook } from "./dashboard/cost.ts";
+import type { PricingRepository } from "../repositories/pricing.repository.ts";
 import { HttpException } from "../exceptions/http.exception.ts";
 import type { SessionRepository } from "../repositories/session.repository.ts";
 import type { SessionQuery, TimelineQuery, TurnsQuery } from "../types/session.dto.ts";
@@ -18,14 +21,20 @@ function item(row: Summary) {
 }
 export class SessionService {
   private readonly repo: SessionRepository;
-  constructor(repo: SessionRepository) {
+  private readonly prices: PricingRepository;
+  constructor(repo: SessionRepository, prices: PricingRepository) {
+    this.prices = prices;
     this.repo = repo;
   }
   list(q: SessionQuery) {
     const now = Date.now(),
       bounds = period(q, now);
-    const history = this.repo.snapshot(() => this.repo.read(q.agent, bounds));
-    const { rows, coverage } = filterHistory(history, q, bounds, now, q.query);
+    const { history, prices } = this.repo.snapshot(() => ({
+      history: this.repo.read(q.agent, bounds),
+      prices: this.prices.versions(q.agent),
+    }));
+    const book = new PriceBook(prices);
+    const { rows, coverage, usage } = filterHistory(history, q, bounds, now, q.query);
     const value = (row: Summary) =>
       q.sort === "tokens" ? row.tokens.total : q.sort === "turns" ? row.turns.size : row.last;
     const sorted = [...rows.values()].sort((a, b) => {
@@ -38,9 +47,12 @@ export class SessionService {
     });
     const { page, limit } = q;
     const start = (page - 1) * limit;
+    const selected = sorted.slice(start, start + limit);
+    const costs = new Map(selected.map((row) => [row.session.id, new Cost()]));
+    for (const event of usage) costs.get(event.sessionId)?.add(event, book);
     return {
-      items: sorted.slice(start, start + limit).map(item),
-      pagination: { page, limit, total: rows.size, totalPages: Math.ceil(rows.size / limit) },
+      items: selected.map((row) => ({ ...item(row), cost: costs.get(row.session.id)!.summary() })),
+      pagination: pagination(q, rows.size),
       coverage,
     };
   }
@@ -67,8 +79,18 @@ export class SessionService {
       const children = relatives.filter((ref) => ref.id !== parentId);
       const branch = this.repo.descendants(id, agent);
       const tree = new Tokens();
-      for (const usage of history.usage) tree.add(usage);
-      for (const usage of branch.usage) tree.add(usage);
+      const book = new PriceBook(this.prices.versions(agent));
+      const ownCost = new Cost(),
+        treeCost = new Cost();
+      for (const usage of history.usage) {
+        tree.add(usage);
+        ownCost.add(usage, book);
+        treeCost.add(usage, book);
+      }
+      for (const usage of branch.usage) {
+        tree.add(usage);
+        treeCost.add(usage, book);
+      }
       return {
         ...sessions[0],
         workingDirectory: directory,
@@ -77,6 +99,8 @@ export class SessionService {
         toolCalls: row?.toolCalls ?? 0,
         tokens: (row?.tokens ?? new Tokens()).sessionBreakdown(),
         treeTokens: tree.sessionBreakdown(),
+        cost: ownCost.summary(),
+        treeCost: treeCost.summary(),
         descendantCount: branch.count,
         parent,
         children,
@@ -146,9 +170,6 @@ export class SessionService {
   }
 }
 
-function pagination({ page, limit }: TurnsQuery, total: number) {
-  return { page, limit, total, totalPages: Math.ceil(total / limit) };
-}
 function unavailable(externalId: string | null) {
   return externalId ? { id: null, externalId, status: null, lastActivityAt: null } : null;
 }

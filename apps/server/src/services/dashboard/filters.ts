@@ -41,6 +41,8 @@ export function filterHistory(
     }
     return !bounds || (at >= bounds.start && at < bounds.end);
   }
+  const tools = new Map<string | null, number>();
+  let errors = 0;
   const selected = new Set<string>();
   if (q.tool.length)
     for (const event of history.events) {
@@ -95,6 +97,8 @@ export function filterHistory(
     const row = fact(event);
     if (row) {
       row.toolCalls += event.calls;
+      if (event.calls) tools.set(event.tool, (tools.get(event.tool) ?? 0) + event.calls);
+      if (row.session.agentId === "codex") errors += event.errors;
       if (event.first !== null) first = Math.min(first ?? event.first, event.first);
     }
   }
@@ -105,7 +109,7 @@ export function filterHistory(
     return true;
   });
   coverage.hasMatchingData = rows.size > 0;
-  return { sessions, rows, models, running, coverage, usage, first, last };
+  return { sessions, rows, models, running, coverage, usage, first, last, tools, errors };
 }
 export type Summary =
   ReturnType<typeof filterHistory>["rows"] extends Map<string, infer R> ? R : never;

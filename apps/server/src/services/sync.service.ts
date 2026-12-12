@@ -6,7 +6,7 @@ import { IngestionRepository } from "../repositories/ingestion.repository.ts";
 import { IngestionService } from "./ingestion.service.ts";
 
 export class SyncService {
-  private readonly ingestion: IngestionService;
+  readonly ingestion: IngestionService;
   private readonly watchers = new Map<string, FSWatcher>();
   private readonly closing = new Set<Promise<void>>();
   private readonly dirty = new Set<string>();
@@ -91,31 +91,36 @@ export class SyncService {
     if (this.timer) return;
     this.timer = setTimeout(() => {
       // Keep accumulating changes until the previous writer has drained.
-      this.tail = this.tail
-        .then(async () => {
-          this.timer = undefined;
-          if (this.stopped || !this.dirty.size) return;
-          const only = new Set(this.dirty);
-          this.dirty.clear();
-          await this.ingestion.run(only);
-        })
-        .catch(() => {
-          /* Periodic reconciliation retries database outages. */
-        });
+      void this.write(async () => {
+        this.timer = undefined;
+        if (this.stopped || !this.dirty.size) return;
+        const only = new Set(this.dirty);
+        this.dirty.clear();
+        await this.ingestion.run(only);
+      }).catch(() => {
+        /* Periodic reconciliation retries database outages. */
+      });
     }, 500);
+  }
+
+  write<T>(operation: () => T | Promise<T>) {
+    if (this.stopped) return Promise.reject<T>(new HttpException(503, "Server stopping"));
+    const result = this.tail.then(operation);
+    this.tail = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
   }
 
   async run() {
     if (this.manual || this.stopped) throw new HttpException(409, "Import already running");
     this.manual = true;
-    const result = this.tail.then(() => {
+    const result = this.write(() => {
       this.dirty.clear();
       return this.ingestion.run();
     });
-    this.tail = result.then(
-      () => {},
-      () => {},
-    );
+
     try {
       return await result;
     } finally {

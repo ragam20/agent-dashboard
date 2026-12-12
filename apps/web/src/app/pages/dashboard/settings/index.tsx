@@ -1,3 +1,7 @@
+import { ExcludedSessionsTable } from "@/features/settings/components/excluded-sessions-table";
+import { ReimportSessionForm } from "@/features/settings/components/reimport-session-form";
+import { ReimportResult } from "@/features/settings/components/reimport-result";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useIsMutating } from "@tanstack/react-query";
 import { SyncStatus } from "@/features/ingestion/components/sync-status";
@@ -11,14 +15,18 @@ import { Sources } from "@/features/settings/components/sources";
 import { useDashboard } from "@/hooks/use-dashboard";
 
 export default function Settings() {
-  const { configuration, ingestion, sync } = useDashboard();
+  const { configuration, ingestion, sync, reimport: mutation } = useDashboard();
   const [dirty, setDirty] = useState(false);
   const saving = useIsMutating({ mutationKey: ["save-sources"] }) > 0;
+  const client = useQueryClient();
+
+  const managing = useIsMutating({ mutationKey: ["sessions"] }) > 0;
+  const disabled = managing || saving || dirty || ingestion.isPending;
   const enabled = configuration.sources.filter((row) => row.enabled);
   const available = enabled.filter(({ status }) => status === "detected").length;
   return (
     <>
-      <div className="two-columns settings-grid">
+      <div id="agent-sources" className="two-columns settings-grid">
         <Panel
           title="Agent sources"
           description="Manage the directories where your agents store session history."
@@ -26,10 +34,11 @@ export default function Settings() {
           <Sources
             sources={configuration.sources}
             save={updateSources}
-            disabled={ingestion.isPending || saving}
+            disabled={ingestion.isPending || saving || managing}
             onDirtyChange={setDirty}
             onSaved={() => {
               if (dirty) ingestion.reset();
+              void client.invalidateQueries({ queryKey: ["sessions", "excluded"] });
             }}
           />
         </Panel>
@@ -56,11 +65,20 @@ export default function Settings() {
             <IngestionStatus
               ingestion={ingestion}
               sources={configuration.sources}
-              disabled={saving || dirty || sync.busy}
+              disabled={saving || dirty || sync.busy || managing}
             />
           </div>
         </Panel>
       </div>
+      {dirty && <p role="status">Save your source changes before reimporting sessions.</p>}
+      <ExcludedSessionsTable mutation={mutation} disabled={disabled} />
+      <Panel
+        title="Reimport session"
+        description="Restore a session from its original local history files."
+      >
+        <ReimportSessionForm mutation={mutation} disabled={disabled} />
+        <ReimportResult mutation={mutation} disabled={disabled} />
+      </Panel>
       <div className="two-columns">
         <Panel
           title="CSV export"

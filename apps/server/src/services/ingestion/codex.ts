@@ -3,10 +3,30 @@ import type { ParsedRecord, Parser, ParserState, Report, Row } from "../../types
 import { identifier, metadata, object } from "./metadata.ts";
 import { increment } from "./codex-usage.ts";
 
-type Header = { id: string; fork?: string; copied?: string };
+export type Header = { id: string; fork?: string; copied?: string };
+
+// Only the first copied header identifies a fork. Its own parents belong to the copied thread.
+export function headerParents(header: Header, data: Row) {
+  const id = identifier(data.id);
+  if (!id) return [];
+  if (id !== header.id) {
+    if (header.copied) return [];
+    header.copied = id;
+    header.fork = id;
+    return [id];
+  }
+  const fork = identifier(data.forked_from_id) ?? identifier(data.forked_from);
+  header.fork ??= fork;
+  return [identifier(data.parent_thread_id), identifier(data.spawnParent), fork];
+}
+
 type Thread = { parent?: string; turns: Set<string> };
 
-const ignoredRows = new Set(["world_state", "retained_context", "inter_agent_communication_metadata"]);
+const ignoredRows = new Set([
+  "world_state",
+  "retained_context",
+  "inter_agent_communication_metadata",
+]);
 
 export class CodexIndex {
   private headers = new Map<string, Header>();
@@ -32,21 +52,9 @@ export class CodexIndex {
         if (!header) this.invalidHeaders.add(path);
         return;
       }
-      if (header) {
-        if (header.id !== id && !header.copied) {
-          header.copied = id;
-          header.fork = id;
-          this.link(header.id, id);
-        }
-        return;
-      }
-      const parent = identifier(data.parent_thread_id);
-      const fork = identifier(data.forked_from_id) ?? identifier(data.forked_from);
-      header = { id, fork };
+      header ??= { id };
       this.headers.set(path, header);
-      this.link(id, parent);
-      this.link(id, identifier(data.spawnParent));
-      this.link(id, fork);
+      for (const parent of headerParents(header, data)) this.link(header.id, parent);
     } else if (header) {
       const turn = identifier(data.turn_id);
       if (turn && (data.type === "task_started" || data.type === "turn_started"))
@@ -65,6 +73,7 @@ export class CodexIndex {
     while (current) {
       if (seen.has(current) || this.conflicts.has(current)) {
         conflict = true;
+        for (const id of seen) this.conflicts.add(id);
         report("RELATION_CONFLICT");
         break;
       }
@@ -114,6 +123,7 @@ export class CodexIndex {
         occurrences: [...occurrences],
         contexts: [...contexts],
       }),
+      relationConflicts: this.conflicts,
       inheritedTurns:
         header && fork && !unresolved ? { session: header.id, keys: inherited } : undefined,
       parse(row, offset) {

@@ -11,8 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import claude from "@/assets/claude-mark.svg";
-import { compact, count, money, percentage, tokenCount } from "@/lib/formatters";
-import { categories, keys, percent, type Metrics } from "@/lib/pricing";
+import { compact, tokenCount } from "@/lib/formatters";
 import type { Status } from "@/types/dashboard";
 
 export function Panel({
@@ -122,31 +121,6 @@ export function StatusBadge({ status }: { status: Status }) {
     </Badge>
   );
 }
-export function Cost({ metrics, savings = false }: { metrics: Metrics; savings?: boolean }) {
-  const value = savings ? metrics.savings : metrics.cost;
-  const partial = savings ? metrics.savingsPartial : metrics.partial;
-  return (
-    <>
-      {money(value)}{" "}
-      {value !== null && partial && (
-        <span
-          className="partial"
-          title={savings ? "Incomplete cache pricing" : percentage(metrics.coverage) + " priced"}
-        >
-          partial
-        </span>
-      )}
-    </>
-  );
-}
-export function Tokens({ metrics }: { metrics: Metrics }) {
-  return (
-    <>
-      {compact(metrics.tokens)}{" "}
-      {metrics.unknown.size > 0 && <span className="partial">partial</span>}
-    </>
-  );
-}
 export function Facts({ items }: { items: [ReactNode, ReactNode][] }) {
   return (
     <dl className="key-values">
@@ -223,40 +197,5 @@ export function Bars({
         </li>
       ))}
     </ul>
-  );
-}
-export function Breakdown({ metrics }: { metrics: Metrics }) {
-  return (
-    <>
-      <div className="stacked-track" aria-hidden>
-        {keys.map((key) => (
-          <span
-            key={key}
-            className={"token-" + key}
-            style={{ width: (percent(metrics.counts[key], metrics.tokens) ?? 0) + "%" }}
-          />
-        ))}
-      </div>
-      <ul className="legend-list">
-        {keys.map((key) => (
-          <li key={key}>
-            <span className={"token-" + key} />
-            <strong>{categories[key]}</strong>
-            <span className="mono">
-              {metrics.unknown.has(key)
-                ? metrics.counts[key]
-                  ? count(metrics.counts[key]) + "+"
-                  : "N/A"
-                : count(metrics.counts[key])}
-            </span>
-            <small>
-              {metrics.unknown.size
-                ? "N/A"
-                : percentage(percent(metrics.counts[key], metrics.tokens))}
-            </small>
-          </li>
-        ))}
-      </ul>
-    </>
   );
 }

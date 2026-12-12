@@ -1,3 +1,9 @@
+import { SessionManagementService } from "./services/session-management.service.ts";
+import { ModelController } from "./controllers/model.controller.ts";
+import { ModelRepository } from "./repositories/model.repository.ts";
+import { PricingRepository } from "./repositories/pricing.repository.ts";
+import { ModelService } from "./services/model.service.ts";
+import { PricingService } from "./services/pricing.service.ts";
 import { SessionService } from "./services/session.service.ts";
 import { SessionRepository } from "./repositories/session.repository.ts";
 import { SessionController } from "./controllers/session.controller.ts";
@@ -32,14 +38,24 @@ export function createApp(db: DashboardDatabase, sync = new SyncService(db)): Ex
   );
 
   const ingestion = new IngestionController(sync);
-  const dashboard = new DashboardController(new DashboardService(new DashboardRepository(db)));
-  const session = new SessionController(new SessionService(new SessionRepository(db)));
+  const prices = new PricingRepository(db);
+  const models = new ModelController(
+    new ModelService(new ModelRepository(db), prices),
+    new PricingService(prices),
+  );
+  const dashboard = new DashboardController(
+    new DashboardService(new DashboardRepository(db), prices),
+  );
+  const session = new SessionController(
+    new SessionService(new SessionRepository(db), prices),
+    new SessionManagementService(db, sync),
+  );
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json());
   app.use(
     "/api",
-    apiRoutes(health, agents, onboarding, ingestion, dashboard, session),
+    apiRoutes(health, agents, onboarding, ingestion, dashboard, session, models),
     notFoundMiddleware,
   );
   if (env.NODE_ENV === "production") {

@@ -8,20 +8,27 @@ import {
   YAxis,
 } from "recharts";
 import { TableCell, TableRow } from "@/components/ui/table";
-import { buckets, timestamp } from "@/lib/dates";
-import { useLegacyDashboard } from "@/hooks/use-dashboard";
-import { usageMetrics } from "@/lib/pricing";
+
 import type { OverviewData } from "@/types/overview";
 import { money, compact, tokenCount } from "@/lib/formatters";
 import { Empty, DashboardTable } from "./dashboard";
 
-export function Trend({ cost = false, data }: { cost?: boolean; data?: OverviewData }) {
-  if (!data) return <LegacyTrend cost={cost} />;
-  if (!data.trend.length)
+type Point =
+  OverviewData["trend"][number] | { at: number; estimatedCost: string | null; partial: boolean };
+export function Trend({
+  period,
+  trend,
+  cost = false,
+}: {
+  period: OverviewData["period"];
+  trend: Point[];
+  cost?: boolean;
+}) {
+  if (!trend.length)
     return (
       <Empty title="No token usage in this period" hint="Try a different date range or filter." />
     );
-  const { granularity, timezone } = data.period;
+  const { granularity, timezone } = period;
   const label = new Intl.DateTimeFormat("en-US", {
     timeZone: timezone,
     ...(granularity === "hour"
@@ -30,40 +37,17 @@ export function Trend({ cost = false, data }: { cost?: boolean; data?: OverviewD
         ? { month: "short", year: "numeric" }
         : { month: "short", day: "numeric" }),
   });
-  const points = data.trend.map((row) => ({
-    ...row,
-    label: label.format(row.at),
-    value: Number(row.tokens),
-    exact: tokenCount(row.tokens),
-  }));
-  return <Chart points={points} cost={false} />;
-}
-function LegacyTrend({ cost }: { cost: boolean }) {
-  const { scope, prices, period } = useLegacyDashboard();
-  const points = buckets(scope.usage, period).map(({ at, label, rows }) => {
-    const metrics = usageMetrics(rows, prices);
-    const value =
-      cost && rows.length ? (metrics.cost === null ? null : Number(metrics.cost)) : metrics.tokens;
-    return { at, label, value, partial: cost ? metrics.partial : metrics.unknown.size > 0 };
+  const timestamp = (at: number) =>
+    new Date(at).toLocaleString("en-US", { timeZone: timezone, timeZoneName: "short" });
+  const points = trend.map((row) => {
+    const raw = "tokens" in row ? row.tokens : row.estimatedCost;
+    return {
+      ...row,
+      label: label.format(row.at),
+      value: raw === null ? null : Number(raw),
+      exact: raw === null ? "N/A" : cost ? "$" + raw : tokenCount(raw),
+    };
   });
-  if (!scope.usage.length) return <Empty />;
-  if (cost && !scope.usage.some((row) => usageMetrics([row], prices).cost !== null)) {
-    return (
-      <Empty
-        title="Price not configured"
-        hint="Add effective rates in Models to see estimates for this period."
-      />
-    );
-  }
-  return <Chart points={points} cost={cost} />;
-}
-function Chart({
-  points,
-  cost,
-}: {
-  points: { at: number; label: string; partial: boolean; value: number | null; exact?: string }[];
-  cost: boolean;
-}) {
   const format = cost ? money : compact;
   const title = cost ? "Estimated API cost" : "Total tokens";
   return (
@@ -86,13 +70,14 @@ function Chart({
             tick={{ fontSize: 11 }}
           />
           <Tooltip
+            filterNull={false}
             content={({ active, payload }) => {
               const point = payload?.[0]?.payload;
               return active && point ? (
                 <div className="rounded-lg border bg-card p-3 text-xs">
                   {timestamp(point.at)}
                   <br />
-                  {title} · {point.exact ?? format(point.value)} {point.partial ? "(partial)" : ""}
+                  {title} · {point.exact} {point.partial ? "(partial)" : ""}
                 </div>
               ) : null;
             }}
@@ -105,7 +90,8 @@ function Chart({
             strokeWidth={2}
             fill="var(--accent)"
             fillOpacity={0.85}
-            dot={points.length <= 12}
+            connectNulls={false}
+            dot={points.length <= 12 || points.some((point) => point.value === null)}
             isAnimationActive={false}
           />
         </AreaChart>
@@ -124,7 +110,7 @@ function Chart({
                 <TableRow key={point.at}>
                   <TableCell>{timestamp(point.at)}</TableCell>
                   <TableCell className="numeric">
-                    {point.value === null ? "N/A" : (point.exact ?? format(point.value))}{" "}
+                    {point.value === null ? "N/A" : point.exact}{" "}
                     {point.partial && point.value !== null ? "partial" : ""}
                   </TableCell>
                 </TableRow>

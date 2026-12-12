@@ -26,7 +26,7 @@ const ignoredRows = new Set([
   "queue-operation",
 ]);
 
-function owner(row: Row) {
+export function owner(row: Row) {
   const session = identifier(row.sessionId);
   if (!session) return;
   if (row.isSidechain === true) {
@@ -79,10 +79,19 @@ type Group = {
   reported?: boolean;
 };
 export class ClaudeIndex {
+  readonly excluded = new Set<string>();
+
+  isExcluded(row: Row) {
+    const session = owner(row);
+    return (
+      this.excluded.has(session?.id ?? "") || this.excluded.has(identifier(row.sessionId) ?? "")
+    );
+  }
+
   private groups = new Map<string, Group>();
 
   observe(_path: string, row: Row) {
-    if (row.type !== "assistant") return;
+    if (row.type !== "assistant" || this.isExcluded(row)) return;
     const message = object(row.message);
     const key = requestKey(row, message);
     if (!key) return;
@@ -120,7 +129,7 @@ export class ClaudeIndex {
     const saved = cursor?.agentId === "claude-code" ? cursor : undefined;
     const turns = new Map<string, string>(saved?.turns);
     const completed = new Set<string>(saved?.completed);
-    const conflictingRequests = new Set<string>();
+    const conflictingRequests = new Map<string, Set<string>>();
     let pending: Cursor | undefined;
     const position = (): Cursor => ({
       agentId: "claude-code",
@@ -131,19 +140,25 @@ export class ClaudeIndex {
       state: previousState ?? null,
       cursor: () => pending ?? position(),
       conflictingRequests,
-      parse(row, offset) {
+      parse: (row, offset) => {
         if (ignoredRows.has(String(row.type))) return [];
         if (row.type !== "user" && row.type !== "assistant") return;
         const message = object(row.message);
         const user = row.type === "user";
-        const key = user ? undefined : requestKey(row, message);
+        const session = owner(row);
+        // Keep parsing relationships and advancing the cursor even for excluded owners.
+        const excluded = this.isExcluded(row);
+        const key = user || excluded ? undefined : requestKey(row, message);
         const group = key ? groups.get(key) : undefined;
         if (key && group?.conflict) {
-          conflictingRequests.add(key);
+          if (session) {
+            const owners = conflictingRequests.get(key) ?? new Set<string>();
+            owners.add(session.id);
+            conflictingRequests.set(key, owners);
+          }
           if (!group.reported) report("USAGE_CONFLICT");
           group.reported = true;
         }
-        const session = owner(row);
         const uuid = identifier(row.uuid);
         if (!session || !uuid) return;
         const blocks = Array.isArray(message.content) ? message.content.map(object) : [];
@@ -200,7 +215,7 @@ export class ClaudeIndex {
         });
         if (!user) {
           const record = records[0] ?? add("model_activity", 0);
-          if (!group?.conflict && (!group?.usage || !key)) {
+          if (!excluded && !group?.conflict && (!group?.usage || !key)) {
             if (key && parser.deferred === undefined) {
               parser.deferred = offset;
               pending = position();

@@ -45,12 +45,7 @@ const pages = [
     "Explore token usage, cost estimates, and agent activity.",
   ],
   [paths.projects, "Projects", Folder, "See where your coding agents spend their time and tokens."],
-  [
-    paths.models,
-    "Models",
-    Layers,
-    "Review model usage and configure the rates behind your estimates.",
-  ],
+  [paths.models, "Models", Layers, "Manage model rates and review estimated API costs."],
   [paths.settings, "Settings", Settings, "Manage agent source directories."],
 ] as const;
 
@@ -261,7 +256,7 @@ export function Shell() {
           {page && !id && (
             <header className="page-heading">
               <div>
-                <h1>{name}</h1>
+                <h1>{pathname === paths.models ? "Models and pricing" : name}</h1>
                 <p>{page[3]}</p>
               </div>
               {pathname !== paths.settings && (

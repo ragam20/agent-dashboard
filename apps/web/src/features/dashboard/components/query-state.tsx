@@ -11,13 +11,18 @@ import { cleared } from "../hooks/query";
 export function QueryState({
   query,
   mode,
+  group,
 }: {
   query: UseQueryResult<unknown>;
-  mode: "overview" | "list" | "detail" | "history";
+  group?: string;
+  mode: "analytics" | "overview" | "list" | "detail" | "history";
 }) {
   const { incomplete, reset } = useDashboard();
   const status = isAxiosError(query.error) ? query.error.response?.status : null;
-  if ((mode === "list" || mode === "overview") && (incomplete || status === 400))
+  if (
+    (mode === "list" || mode === "overview" || mode === "analytics") &&
+    (incomplete || status === 400)
+  )
     return (
       <div role="alert" className="panel flex flex-wrap items-center gap-3">
         <AlertTriangle size={16} />
@@ -27,18 +32,33 @@ export function QueryState({
         </Button>
       </div>
     );
+  const cards = mode === "overview" ? 8 : group === "model" ? 2 : group === "token" ? 4 : 3;
   if (query.isPending)
     return (
       <div role="status" aria-label="Loading data" className="grid gap-4">
-        {mode === "overview" && (
-          <div className="stat-grid stat-grid--three">
-            {Array.from({ length: 6 }, (_, i) => (
+        {(mode === "overview" || mode === "analytics") && (
+          <div
+            className={
+              cards === 2
+                ? "two-columns"
+                : cards === 3
+                  ? "stat-grid stat-grid--three"
+                  : "stat-grid stat-grid--overview"
+            }
+          >
+            {Array.from({ length: cards }, (_, i) => (
               <Skeleton className="h-28" key={i} />
             ))}
           </div>
         )}
-        <div className={mode === "list" ? "grid gap-2" : "two-columns"}>
-          {Array.from({ length: mode === "list" ? 8 : 2 }, (_, i) => (
+        <div
+          className={
+            mode === "list" || (mode === "analytics" && group !== "model")
+              ? "grid gap-2"
+              : "two-columns"
+          }
+        >
+          {Array.from({ length: mode === "list" ? 8 : group === "activity" ? 1 : 2 }, (_, i) => (
             <Skeleton key={i} className={mode === "list" ? "h-12" : "h-64"} />
           ))}
         </div>
@@ -75,7 +95,9 @@ export function QueryState({
 }
 export function Coverage({
   coverage,
+  projects = false,
 }: {
+  projects?: boolean;
   coverage: { hasHistory: boolean; hasMatchingData: boolean; hasUnplacedRecords: boolean };
 }) {
   const { link, update, params } = useDashboard();
@@ -90,9 +112,18 @@ export function Coverage({
     <>
       {!coverage.hasMatchingData && (
         <Empty
-          title="No matching data"
+          title={projects ? "No matching projects" : "No matching data"}
           hint={
-            <Button variant="outline" onClick={() => update({ ...cleared, query: null })}>
+            <Button
+              variant="outline"
+              onClick={() =>
+                update(
+                  projects
+                    ? { agent: null, range: "all", from: null, to: null }
+                    : { ...cleared, query: null },
+                )
+              }
+            >
               Clear filters
             </Button>
           }

@@ -1,3 +1,4 @@
+import { costSummary } from "./cost";
 import { z } from "zod";
 
 export const countSchema = z.int().nonnegative();
@@ -28,7 +29,7 @@ export const coverage = z.object({
 });
 const summary = identity.extend({ models: z.array(z.string()), turns: countSchema });
 
-const pagination = z.object({
+export const pagination = z.object({
   page: countSchema,
   limit: countSchema,
   total: countSchema,
@@ -43,6 +44,8 @@ const reference = z.object({
   lastActivityAt: countSchema.nullable(),
 });
 export const sessionDetail = summary.extend({
+  cost: costSummary,
+  treeCost: costSummary,
   tokens: usage,
   treeTokens: usage,
   workingDirectory: nullableText,
@@ -115,7 +118,7 @@ export type TimelineItem = z.infer<typeof timeline>["items"][number];
 export type SessionReference = z.infer<typeof reference>;
 export type SessionTokens = z.infer<typeof usage>;
 export const sessionList = z.object({
-  items: z.array(summary.extend({ tokens: decimal, partial: z.boolean() })),
+  items: z.array(summary.extend({ cost: costSummary, tokens: decimal, partial: z.boolean() })),
   coverage,
   pagination,
 });

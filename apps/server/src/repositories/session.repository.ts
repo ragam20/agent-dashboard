@@ -27,7 +27,7 @@ import type { Period } from "../services/dashboard/period.ts";
 import type { TimelineQuery, TurnsQuery } from "../types/session.dto.ts";
 import type { Usage } from "../services/dashboard/metrics.ts";
 
-const tokenFields = {
+export const tokenFields = {
   inputTokens: u.inputTokens,
   outputTokens: u.outputTokens,
   cacheReadTokens: u.cacheReadTokens,
@@ -56,7 +56,7 @@ export class SessionRepository {
     return this.db.transaction(() => read());
   }
 
-  private validUsage() {
+  protected validUsage() {
     return notExists(
       this.db
         .select({ key: c.eventKey })
@@ -68,16 +68,6 @@ export class SessionRepository {
     const db = this.db;
     const scope = (table: typeof e | typeof u) =>
       and(agent ? eq(table.agentId, agent) : undefined, id ? eq(table.sessionId, id) : undefined);
-    const inPeriod = (table: typeof e | typeof u) =>
-      bounds
-        ? or(
-            isNull(table.occurredAt),
-            and(
-              gte(table.occurredAt, Math.max(0, bounds.start)),
-              lt(table.occurredAt, Math.max(0, bounds.end)),
-            ),
-          )
-        : undefined;
     const valid = this.validUsage();
     const sessions = db
       .select({
@@ -124,6 +114,24 @@ export class SessionRepository {
       .leftJoin(usageAt, eq(usageAt.turnId, t.id))
       .where(and(agent ? eq(s.agentId, agent) : undefined, id ? eq(s.id, id) : undefined))
       .all();
+    const models = this.models(agent);
+    const hasHistory = !!sessions.length || !!db.select({ id: s.id }).from(s).limit(1).get();
+    return { sessions, turns, models, hasHistory, ...this.facts(agent, bounds, id) };
+  }
+  facts(agent: string | undefined, bounds: Period, id?: string) {
+    const db = this.db;
+    const scope = (table: typeof e | typeof u) =>
+      and(agent ? eq(table.agentId, agent) : undefined, id ? eq(table.sessionId, id) : undefined);
+    const inPeriod = (table: typeof e | typeof u) =>
+      bounds
+        ? or(
+            isNull(table.occurredAt),
+            and(
+              gte(table.occurredAt, Math.max(0, bounds.start)),
+              lt(table.occurredAt, Math.max(0, bounds.end)),
+            ),
+          )
+        : undefined;
     // Group repeated activities before transferring them out of SQLite. Keep
     // missing times separate, and retain both edges for All time and sorting.
     const callName = sql<
@@ -138,6 +146,7 @@ export class SessionRepository {
         modelId: e.modelId,
         effort: e.reasoningEffort,
         calls: sql<number>`count(*) filter(where ${e.eventType} = 'tool_called')`.mapWith(Number),
+        errors: sql<number>`count(*) filter(where ${e.eventType} = 'error')`.mapWith(Number),
         tool: callName,
       })
       .from(e)
@@ -154,11 +163,9 @@ export class SessionRepository {
         ...tokenFields,
       })
       .from(u)
-      .where(and(scope(u), inPeriod(u), valid))
+      .where(and(scope(u), inPeriod(u), this.validUsage()))
       .all();
-    const models = this.models(agent);
-    const hasHistory = !!sessions.length || !!db.select({ id: s.id }).from(s).limit(1).get();
-    return { sessions, turns, events, usage, models, hasHistory };
+    return { events, usage };
   }
   session(id: string) {
     return this.db
@@ -192,7 +199,7 @@ export class SessionRepository {
       ) select id from branch where id <> ${id}`);
     const usage = ids.length
       ? this.db
-          .select(tokenFields)
+          .select({ ...tokenFields, modelId: u.modelId, at: u.occurredAt })
           .from(u)
           .where(
             and(

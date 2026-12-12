@@ -21,5 +21,10 @@ export const duration = (seconds: number | null) => {
 
 export const tokenCount = (value: string | null) =>
   value === null ? "N/A" : BigInt(value).toLocaleString("en-US");
+export function averageTokens(value: string | null) {
+  if (value === null) return "N/A";
+  const [whole, fraction] = value.split(".");
+  return tokenCount(whole) + (fraction ? "." + fraction : "");
+}
 export const activityTime = (at: number | null) =>
   at === null ? "Unknown" : new Date(at).toLocaleString();

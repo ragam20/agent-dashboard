@@ -27,8 +27,9 @@ export interface ParsedRecord {
 export type Row = Record<string, unknown>;
 export type Report = (code: Diagnostic) => void;
 export interface Reconciliation {
+  relationConflicts?: Set<string>;
   legacy?: { events: Map<string, number | null>; usages: Map<string, number | null> };
-  conflictingRequests?: Set<string>;
+  conflictingRequests?: Map<string, Set<string>>;
   inheritedTurns?: { session: string; keys: Set<string> };
 }
 export interface Parser extends Reconciliation {

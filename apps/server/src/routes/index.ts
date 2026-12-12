@@ -1,3 +1,5 @@
+import type { ModelController } from "../controllers/model.controller.ts";
+import { modelRoutes } from "./model.route.ts";
 import type { SessionController } from "../controllers/session.controller.ts";
 import { sessionRoutes } from "./session.route.ts";
 import type { DashboardController } from "../controllers/dashboard.controller.ts";
@@ -18,6 +20,7 @@ export function apiRoutes(
   ingestion: IngestionController,
   dashboard: DashboardController,
   sessions: SessionController,
+  models: ModelController,
 ): Router {
   const router = Router();
   router.use("/health", healthRoutes(health));
@@ -28,5 +31,6 @@ export function apiRoutes(
   router.post("/sync/rescan", ingestion.run);
   router.use("/dashboard", dashboardRoutes(dashboard));
   router.use("/sessions", sessionRoutes(sessions));
+  router.use("/models", modelRoutes(models));
   return router;
 }

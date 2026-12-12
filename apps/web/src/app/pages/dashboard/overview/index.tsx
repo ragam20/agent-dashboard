@@ -17,10 +17,12 @@ export default function Overview() {
       {data && (
         <>
           <Coverage coverage={data.coverage} />
-          {data.coverage.hasMatchingData && <OverviewMetrics metrics={data.metrics} />}
+          {data.coverage.hasMatchingData && (
+            <OverviewMetrics metrics={data.metrics} comparison={data.comparison} />
+          )}
           <div className="overview-grid">
             <Panel title="Token usage" description="Input, output, and cache tokens over time.">
-              <Trend data={data} />
+              <Trend period={data.period} trend={data.trend} />
             </Panel>
             <RunningSessions running={data.running} />
           </div>

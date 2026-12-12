@@ -1,3 +1,4 @@
+import { useReimportSession } from "@/features/settings/hooks/use-reimport-session";
 import { useQueryClient } from "@tanstack/react-query";
 import { advanced } from "@/features/dashboard/hooks/query";
 import { createContext, useContext, useRef } from "react";
@@ -25,6 +26,7 @@ export function useDashboard() {
 export function useDashboardState(context: WorkspaceState) {
   const client = useQueryClient();
   const sync = useSyncStatus();
+  const reimport = useReimportSession();
   const listPosition = useRef<{ key: string; top: number; left: number } | null>(null);
   const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
@@ -33,8 +35,8 @@ export function useDashboardState(context: WorkspaceState) {
   function link(path: string, extra: Record<string, string> = {}) {
     const query = new URLSearchParams(global);
     if (
-      (path === paths.sessions || path === paths.overview) &&
-      (pathname === paths.overview || pathname === paths.sessions)
+      (path === paths.sessions || path === paths.overview || path === paths.analytics) &&
+      (pathname === paths.overview || pathname === paths.sessions || pathname === paths.analytics)
     ) {
       for (const key of advanced) for (const value of params.getAll(key)) query.append(key, value);
     }
@@ -55,10 +57,11 @@ export function useDashboardState(context: WorkspaceState) {
   return {
     ...context,
     listPosition,
+    reimport,
     sync,
     refresh: () => {
       context.refresh();
-      for (const key of ["dashboard", "sessions"])
+      for (const key of ["dashboard", "sessions", "models"])
         void client.invalidateQueries({ queryKey: [key] });
       void sync.refresh();
     },
@@ -77,15 +80,5 @@ const source: Scope = { sessions: [], turns: [], events: [], usage: [] };
 const prices: Prices = {};
 export function useLegacyDashboard() {
   const context = useDashboard();
-  const { pathname } = useLocation();
-  return {
-    ...context,
-    source,
-    prices,
-    scope: filtered(
-      source,
-      pathname === paths.analytics ? context.params : context.global,
-      context.period,
-    ),
-  };
+  return { ...context, source, prices, scope: filtered(source, context.global, context.period) };
 }

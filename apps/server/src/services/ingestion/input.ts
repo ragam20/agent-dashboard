@@ -123,6 +123,7 @@ export async function scan(
   start: bigint,
   visit: (row: Row, offset: bigint) => void,
   invalid: () => void,
+  afterLine?: () => void,
 ) {
   const { path, info } = input;
   const { file } = await openSourceFile(path, root);
@@ -144,6 +145,7 @@ export async function scan(
     } catch {
       invalid();
     }
+    afterLine?.();
     offset = line.next;
   }
   await verify();

@@ -938,6 +938,7 @@
     }
   }
   @media (max-width: 640px) {
+    .stat-grid--overview,
     .stat-grid--three {
       grid-template-columns: minmax(0, 1fr);
     }

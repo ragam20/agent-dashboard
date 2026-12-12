@@ -27,7 +27,7 @@ export function useIngestion() {
     retry: false,
     onSettled: () => {
       running.current = false;
-      for (const key of ["dashboard", "sessions"])
+      for (const key of ["dashboard", "sessions", "models"])
         void client.invalidateQueries({ queryKey: [key] });
       void client.invalidateQueries({ queryKey: syncKey });
       void client.invalidateQueries({ queryKey: onboardingKey });

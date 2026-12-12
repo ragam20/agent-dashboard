@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => {
       proxy: {
         "/api": {
           target: process.env.AGENT_DASHBOARD_API_TARGET ?? "http://127.0.0.1:3000",
-          changeOrigin: true,
+          changeOrigin: false,
         },
       },
     },

@@ -2,8 +2,15 @@ import { realpath } from "node:fs/promises";
 import { HttpException } from "../exceptions/http.exception.ts";
 import type { AgentSource } from "../db/index.ts";
 import type { IngestionRepository } from "../repositories/ingestion.repository.ts";
-import type { Diagnostic, Diagnostics, ParsedRecord, Report } from "../types/ingestion.ts";
+import type {
+  Diagnostic,
+  Diagnostics,
+  ParsedRecord,
+  Report,
+  Reconciliation,
+} from "../types/ingestion.ts";
 import { adapters, type SourceIndex } from "./ingestion/adapters.ts";
+import { ClaudeIndex, owner } from "./ingestion/claude.ts";
 import { CodexIndex } from "./ingestion/codex.ts";
 import { LegacyFacts } from "./ingestion/legacy-facts.ts";
 import { discover } from "./ingestion/files.ts";
@@ -70,19 +77,9 @@ export class IngestionService {
     report: Report,
     totals: { files: number; sessions: number; events: number },
   ) {
-    const Adapter = adapters.get(source.agentId);
-    if (!Adapter) return report("UNSUPPORTED_AGENT");
-    const root = await realpath(source.directory).catch(() => null);
-    if (!root) return report("SOURCE_UNAVAILABLE");
-    if (root !== source.directoryKey) return report("OUTSIDE_SOURCE");
-    const inputs: Input[] = [];
-    for await (const path of discover(root, report)) {
-      try {
-        inputs.push(await inspect(source, path, this.repository.checkpoint(source.id, path)));
-      } catch {
-        report("FILE_UNAVAILABLE");
-      }
-    }
+    const prepared = await this.prepare(source, report);
+    if (!prepared) return;
+    const { inputs, index } = prepared;
     const changed = inputs.some((input) => !input.unchanged);
     if (
       !changed &&
@@ -92,16 +89,6 @@ export class IngestionService {
     ) {
       totals.files += inputs.length;
       return;
-    }
-    const index = new Adapter();
-    if (index instanceof CodexIndex) {
-      for (const { id, parent, turn } of this.repository.codexAncestry()) {
-        const thread = index.link(id, parent ?? undefined);
-        if (turn) thread.turns.add(turn);
-      }
-    }
-    for (const input of inputs) {
-      for (const value of input.observations) index.observe(input.path, value);
     }
     // Resolve dependencies before advancing the file that triggered reconciliation.
     inputs.sort((a, b) => Number(b.unchanged) - Number(a.unchanged));
@@ -120,13 +107,75 @@ export class IngestionService {
     }
   }
 
-  private async readFile(
+  async prepare(source: AgentSource, report: Report, replayTarget?: string) {
+    const fresh = replayTarget !== undefined;
+    const Adapter = adapters.get(source.agentId);
+    if (!Adapter) return report("UNSUPPORTED_AGENT");
+    const root = await realpath(source.directory).catch((error: NodeJS.ErrnoException) => {
+      if (fresh && error.code === "ENOENT")
+        throw new HttpException(404, "Source not found", "SOURCE_NOT_FOUND");
+      return null;
+    });
+    if (!root) return report("SOURCE_UNAVAILABLE");
+    if (root !== source.directoryKey) return report("OUTSIDE_SOURCE");
+    const inputs: Input[] = [];
+    for await (const path of discover(root, report)) {
+      try {
+        inputs.push(
+          await inspect(
+            source,
+            path,
+            fresh ? undefined : this.repository.checkpoint(source.id, path),
+          ),
+        );
+      } catch {
+        report("FILE_UNAVAILABLE");
+      }
+    }
+    const index = new Adapter();
+    if (index instanceof ClaudeIndex) {
+      const exclusions = this.repository.exclusions(source.agentId);
+      const root =
+        exclusions.find((row) => row.externalSessionId === replayTarget)?.rootExternalSessionId ??
+        replayTarget;
+      for (const row of exclusions) {
+        if (row.externalSessionId === replayTarget) continue;
+        // Claude sidechains are direct children. A separately deleted child stays hidden.
+        if (
+          replayTarget &&
+          row.parentExternalSessionId === replayTarget &&
+          row.rootExternalSessionId === root &&
+          row.externalSessionId !== root
+        )
+          continue;
+        index.excluded.add(row.externalSessionId);
+      }
+    }
+    if (index instanceof CodexIndex) {
+      for (const { id, parent, turn } of this.repository.codexAncestry()) {
+        const thread = index.link(id, parent ?? undefined);
+        if (turn) thread.turns.add(turn);
+      }
+    }
+    for (const input of inputs) {
+      for (const value of input.observations) index.observe(input.path, value);
+    }
+    return { inputs, index };
+  }
+
+  async readFile(
     source: AgentSource,
     input: Input,
     index: SourceIndex,
     report: Report,
     reconcileLegacy: boolean,
     changed: boolean,
+    stage?: {
+      seen: Set<string>;
+      deferred: Set<string>;
+      append: (record: ParsedRecord, order: number) => void;
+      finish: (facts: Reconciliation) => void;
+    },
   ) {
     const { info, previous, path } = input;
     let resume = input.resume ? previous?.resume : null;
@@ -171,13 +220,20 @@ export class IngestionService {
     let anchor = resume?.anchor ?? null;
     let state = parser.state;
     let prefix = resume?.prefix ?? 0;
+    // Codex can fill a turn start's model from a later context in this file.
+    const starts = new Map<number, ParsedRecord>();
+    let order = 0;
     const end = await scan(
       source.directoryKey,
       input,
       from,
       (row, offset) => {
+        if (stage && source.agentId === "claude-code") {
+          const session = owner(row);
+          if (session) stage.seen.add(session.id);
+        }
         const records = parser.parse(row, offset);
-        if (parser.deferred === undefined) {
+        if (!stage && parser.deferred === undefined) {
           if (project(source.agentId, row)) prefix++;
           start = String(offset);
           boundary = marker(row);
@@ -186,7 +242,8 @@ export class IngestionService {
         }
         if (!records) recordDiagnostic("UNSUPPORTED_RECORD");
         else {
-          legacy?.observe(source.agentId, row, offset, records, parser);
+          if (legacy && !(index instanceof ClaudeIndex && index.isExcluded(row)))
+            legacy.observe(source.agentId, row, offset, records, parser);
           for (const record of records) batch.push(record);
         }
       },
@@ -194,7 +251,30 @@ export class IngestionService {
         if (parser.deferred === undefined) boundary = "";
         recordDiagnostic("INVALID_LINE");
       },
+      stage
+        ? () => {
+            for (const record of batch) {
+              if (source.agentId === "codex" && record.turn?.started) starts.set(order, record);
+              else stage.append(record, order);
+              order++;
+            }
+            batch.length = 0;
+          }
+        : undefined,
     );
+    if (stage) {
+      if (diagnostics.FORK_DEFERRED && parser.state)
+        stage.deferred.add(parser.state.externalSessionId);
+      for (const [position, record] of starts) stage.append(record, position);
+      const { inheritedTurns, conflictingRequests, relationConflicts } = parser;
+      stage.finish({
+        inheritedTurns,
+        conflictingRequests,
+        relationConflicts,
+        legacy,
+      });
+      return { sessions: 0, events: 0 };
+    }
     const deferred = parser.deferred;
     const observations = input.observations;
     if (deferred === undefined) prefix = observations.length;
