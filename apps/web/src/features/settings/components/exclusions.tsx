@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { AgentBadge, Panel, Table } from "@/components/dashboard";
+import { AgentBadge, Panel, DashboardTable } from "@/components/dashboard";
 import { agents } from "@/lib/dummy";
 import { restore } from "@/lib/demo";
 import { useDashboard } from "@/hooks/use-dashboard";
@@ -50,32 +51,32 @@ export function Exclusions() {
       )}
       <div className="mt-5">
         {ids.length ? (
-          <Table
+          <DashboardTable
             title="Excluded sessions"
             headers={["Agent", "Session ID", "Excluded by", "Action"]}
           >
             {ids.map((id) => {
               const [agent, externalId] = id.split(":");
               return (
-                <tr key={id}>
-                  <td>
+                <TableRow key={id}>
+                  <TableCell>
                     <AgentBadge id={agent} />
-                  </td>
-                  <th className="mono">{externalId}</th>
-                  <td>
+                  </TableCell>
+                  <TableHead scope="row" className="mono">{externalId}</TableHead>
+                  <TableCell>
                     {data.excluded[id] === id
                       ? "Individual exclusion"
                       : data.excluded[id].split(":")[1]}
-                  </td>
-                  <td>
+                  </TableCell>
+                  <TableCell>
                     <Button variant="outline" onClick={() => reimport(id)}>
                       Reimport
                     </Button>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               );
             })}
-          </Table>
+          </DashboardTable>
         ) : (
           <p className="muted">No excluded sessions.</p>
         )}

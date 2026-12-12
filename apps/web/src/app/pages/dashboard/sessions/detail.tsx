@@ -1,5 +1,6 @@
 import { Link, useLocation, useParams } from "react-router";
 import { ArrowLeft, Activity as ActivityIcon } from "lucide-react";
+import { TableCell, TableHead, TableRow } from "@/components/ui/table";
 import NotFound from "@/app/not-found";
 import {
   AgentBadge,
@@ -9,7 +10,7 @@ import {
   Facts,
   Panel,
   StatusBadge,
-  Table,
+  DashboardTable,
   Tokens,
 } from "@/components/dashboard";
 import { DeleteSession } from "@/features/sessions/components/delete-session";
@@ -160,28 +161,28 @@ export default function SessionDetail() {
         </ol>
       </Panel>
       <Panel title="Turn history" table>
-        <Table
+        <DashboardTable
           title="Turn history"
           headers={["Turn", "Started", "Model", "Reasoning effort", "#Tokens", "#Duration"]}
         >
           {detail.turns.map((turn, index) => {
             const usage = detail.usage.filter((row) => row.turnId === turn.id);
             return (
-              <tr key={turn.id}>
-                <th>Turn {index + 1}</th>
-                <td>{timestamp(turn.at)}</td>
-                <td className="mono">{turn.modelId}</td>
-                <td>{turn.effort ?? "Unknown"}</td>
-                <td className="numeric">
+              <TableRow key={turn.id}>
+                <TableHead scope="row">Turn {index + 1}</TableHead>
+                <TableCell>{timestamp(turn.at)}</TableCell>
+                <TableCell className="mono">{turn.modelId}</TableCell>
+                <TableCell>{turn.effort ?? "Unknown"}</TableCell>
+                <TableCell className="numeric">
                   {usage.length ? <Tokens metrics={usageMetrics(usage, prices)} /> : "N/A"}
-                </td>
-                <td className="numeric">
+                </TableCell>
+                <TableCell className="numeric">
                   {duration(turn.endedAt === null ? null : (turn.endedAt - turn.at) / 1000)}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             );
           })}
-        </Table>
+        </DashboardTable>
       </Panel>
       <div className="two-columns">
         <Panel title="Model history">

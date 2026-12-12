@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ChartNoAxesColumn, ChevronRight, SquareTerminal, type LucideIcon } from "lucide-react";
 import { Link } from "react-router";
+import { Table, TableBody, TableCaption, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import claude from "@/assets/claude-mark.svg";
 import { agents } from "@/lib/dummy";
 import { compact, count, money, percentage } from "@/lib/formatters";
@@ -137,7 +138,7 @@ export function Facts({ items }: { items: [ReactNode, ReactNode][] }) {
     </dl>
   );
 }
-export function Table({
+export function DashboardTable({
   title,
   headers,
   children,
@@ -147,21 +148,21 @@ export function Table({
   children: ReactNode;
 }) {
   return (
-    <div role="region" aria-label={title} tabIndex={0} className="table-scroll">
-      <table>
-        <caption className="sr-only">{title}</caption>
-        <thead>
-          <tr>
-            {headers.map((label) => (
-              <th key={label} scope="col" className={label.startsWith("#") ? "numeric" : ""}>
-                {label.replace(/^#/, "")}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
+    <Table
+      containerProps={{ role: "region", "aria-label": title, tabIndex: 0, className: "table-scroll" }}
+    >
+      <TableCaption className="sr-only mt-0">{title}</TableCaption>
+      <TableHeader>
+        <TableRow>
+          {headers.map((label) => (
+            <TableHead key={label} scope="col" className={label.startsWith("#") ? "numeric" : ""}>
+              {label.replace(/^#/, "")}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>{children}</TableBody>
+    </Table>
   );
 }
 export function Bars({ items }: { items: { name: string; value: number; to?: string }[] }) {

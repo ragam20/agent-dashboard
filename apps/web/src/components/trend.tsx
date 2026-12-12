@@ -7,11 +7,12 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { TableCell, TableRow } from "@/components/ui/table";
 import { buckets, timestamp } from "@/lib/dates";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { usageMetrics } from "@/lib/pricing";
 import { money, compact } from "@/lib/formatters";
-import { Empty, Table } from "./dashboard";
+import { Empty, DashboardTable } from "./dashboard";
 
 export function Trend({ cost = false }: { cost?: boolean }) {
   const { scope, prices, period } = useDashboard();
@@ -85,17 +86,17 @@ export function Trend({ cost = false }: { cost?: boolean }) {
         <details className="mt-2">
           <summary>View chart data</summary>
           <div className="max-h-60 overflow-auto">
-            <Table title={title} headers={["Period", "#" + title]}>
+            <DashboardTable title={title} headers={["Period", "#" + title]}>
               {points.map((point) => (
-                <tr key={point.at}>
-                  <td>{timestamp(point.at)}</td>
-                  <td className="numeric">
+                <TableRow key={point.at}>
+                  <TableCell>{timestamp(point.at)}</TableCell>
+                  <TableCell className="numeric">
                     {point.value === null ? "N/A" : format(point.value)}{" "}
                     {point.partial && point.value !== null ? "partial" : ""}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </Table>
+            </DashboardTable>
           </div>
         </details>
       </figcaption>

@@ -863,41 +863,6 @@
     text-align: right;
   }
 
-  .table-scroll {
-    overflow-x: auto;
-  }
-  .table-scroll:focus-visible {
-    outline-offset: -2px;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
-    font-size: 13px;
-  }
-  th,
-  td {
-    padding: var(--space-3) var(--space-4);
-    border-bottom: 1px solid var(--border);
-    vertical-align: middle;
-  }
-  thead {
-    background: var(--surface);
-    color: var(--on-surface);
-  }
-  thead th {
-    font-weight: 550;
-    white-space: nowrap;
-  }
-  tbody th {
-    font-weight: 550;
-  }
-  tbody tr:last-child > * {
-    border-bottom: 0;
-  }
-  tbody tr:hover {
-    background: var(--surface);
-  }
   .panel--table {
     padding: 0;
   }
@@ -1022,15 +987,8 @@
     gap: 12px;
     align-items: end;
   }
-  .table-scroll {
-    max-width: 100%;
-  }
   .page-content > .panel--table {
     overflow: hidden;
-  }
-  .table-scroll td,
-  .table-scroll th {
-    white-space: nowrap;
   }
 
   @media (max-width: 1100px) {
@@ -1071,4 +1029,44 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
+}
+
+/* Keep dashboard table styling scoped to its scroll container. */
+.table-scroll {
+  max-width: 100%;
+}
+.table-scroll:focus-visible {
+  outline-offset: -2px;
+}
+.table-scroll [data-slot="table"] {
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+  line-height: inherit;
+}
+.table-scroll [data-slot="table-row"] {
+  border: 0;
+}
+.table-scroll [data-slot="table-row"]:hover {
+  background: var(--surface);
+}
+.table-scroll [data-slot="table-head"],
+.table-scroll [data-slot="table-cell"] {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.table-scroll [data-slot="table-header"] {
+  background: var(--surface);
+  color: var(--on-surface);
+}
+.table-scroll [data-slot="table-head"] {
+  height: auto;
+  color: inherit;
+  font-weight: 550;
+}
+.table-scroll .numeric {
+  text-align: right;
+}
+.table-scroll [data-slot="table-body"] > [data-slot="table-row"]:last-child > * {
+  border-bottom: 0;
 }

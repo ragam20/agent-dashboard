@@ -1,5 +1,6 @@
 import { Link } from "react-router";
-import { AgentBadge, Cost, Empty, Panel, Table, Tokens } from "@/components/dashboard";
+import { TableCell, TableHead, TableRow } from "@/components/ui/table";
+import { AgentBadge, Cost, Empty, Panel, DashboardTable, Tokens } from "@/components/dashboard";
 import { Export } from "@/components/export";
 import { PricingDialog } from "@/features/models/components/pricing-dialog";
 import { useDashboard } from "@/hooks/use-dashboard";
@@ -43,7 +44,7 @@ export default function Models() {
       action={<Export initial="pricing" />}
     >
       {rows.length || unknown.tokens ? (
-        <Table
+        <DashboardTable
           title="Model pricing"
           headers={[
             "Model",
@@ -56,23 +57,23 @@ export default function Models() {
           ]}
         >
           {rows.map((row) => (
-            <tr key={row.id}>
-              <th scope="row" className="mono">
+            <TableRow key={row.id}>
+              <TableHead scope="row" className="mono">
                 <Link className="text-link" to={link(paths.sessions, { model: row.id })}>
                   {row.id}
                 </Link>
-              </th>
-              <td>
+              </TableHead>
+              <TableCell>
                 <AgentBadge id={row.agentId} />
-              </td>
-              <td className="numeric mono">
+              </TableCell>
+              <TableCell className="numeric mono">
                 <Tokens metrics={row.metrics} />
-              </td>
-              <td className="numeric mono">
+              </TableCell>
+              <TableCell className="numeric mono">
                 <Cost metrics={row.metrics} />
-              </td>
-              <td className="numeric mono">{percentage(row.metrics.coverage)}</td>
-              <td>
+              </TableCell>
+              <TableCell className="numeric mono">{percentage(row.metrics.coverage)}</TableCell>
+              <TableCell>
                 <span
                   className={
                     "price-badge " +
@@ -86,20 +87,20 @@ export default function Models() {
                 <div className="text-xs muted mt-1">
                   {row.versions.length} {row.versions.length === 1 ? "version" : "versions"}
                 </div>
-              </td>
-              <td>
+              </TableCell>
+              <TableCell>
                 <PricingDialog model={row.id} />
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
           {unknown.tokens > 0 && (
-            <tr>
-              <th scope="row">
+            <TableRow>
+              <TableHead scope="row">
                 <Link className="text-link mono" to={link(paths.sessions, { model: "unknown" })}>
                   Unknown
                 </Link>
-              </th>
-              <td>
+              </TableHead>
+              <TableCell>
                 {[
                   ...new Set(
                     scope.sessions
@@ -113,16 +114,16 @@ export default function Models() {
                 ].map((id) => (
                   <AgentBadge key={id} id={id} />
                 ))}
-              </td>
-              <td className="numeric mono">
+              </TableCell>
+              <TableCell className="numeric mono">
                 <Tokens metrics={unknown} />
-              </td>
-              <td className="numeric mono">N/A</td>
-              <td className="numeric mono">{percentage(unknown.coverage)}</td>
-              <td colSpan={2}>Model ID unavailable</td>
-            </tr>
+              </TableCell>
+              <TableCell className="numeric mono">N/A</TableCell>
+              <TableCell className="numeric mono">{percentage(unknown.coverage)}</TableCell>
+              <TableCell colSpan={2}>Model ID unavailable</TableCell>
+            </TableRow>
           )}
-        </Table>
+        </DashboardTable>
       ) : (
         <Empty
           title="No models for this profile"

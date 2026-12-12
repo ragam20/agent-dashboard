@@ -9,7 +9,8 @@ import {
   PiggyBank,
   TriangleAlert,
 } from "lucide-react";
-import { Bars, Breakdown, Cost, Empty, Panel, Stat, Table } from "@/components/dashboard";
+import { TableCell, TableHead, TableRow } from "@/components/ui/table";
+import { Bars, Breakdown, Cost, Empty, Panel, Stat, DashboardTable } from "@/components/dashboard";
 import { Trend } from "@/components/trend";
 import { Filters } from "@/components/filters";
 import { Export } from "@/components/export";
@@ -119,24 +120,24 @@ export default function Analytics() {
                 <Trend cost />
               </Panel>
               <Panel title="Estimated cost by model" table>
-                <Table
+                <DashboardTable
                   title="Cost by model"
                   headers={["Model", "#Estimated cost", "#Pricing coverage"]}
                 >
                   {byModel.map((row) => (
-                    <tr key={row.name}>
-                      <th>
+                    <TableRow key={row.name}>
+                      <TableHead scope="row">
                         <Link className="text-link mono" to={toSessions("model", row.name)}>
                           {row.name}
                         </Link>
-                      </th>
-                      <td className="numeric mono">
+                      </TableHead>
+                      <TableCell className="numeric mono">
                         <Cost metrics={row} />
-                      </td>
-                      <td className="numeric mono">{percentage(row.coverage)}</td>
-                    </tr>
+                      </TableCell>
+                      <TableCell className="numeric mono">{percentage(row.coverage)}</TableCell>
+                    </TableRow>
                   ))}
-                </Table>
+                </DashboardTable>
               </Panel>
             </>
           )}

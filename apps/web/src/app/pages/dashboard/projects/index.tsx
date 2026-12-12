@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { Folder } from "lucide-react";
-import { Panel, AgentBadge, Empty, Table, Cost, Tokens } from "@/components/dashboard";
+import { TableCell, TableHead, TableRow } from "@/components/ui/table";
+import { Panel, AgentBadge, Empty, DashboardTable, Cost, Tokens } from "@/components/dashboard";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { paths } from "@/config/paths";
 import { timestamp } from "@/lib/dates";
@@ -12,7 +13,7 @@ export default function Projects() {
   return (
     <Panel title="Project usage" description="Grouped by working directory." table>
       {rows.length ? (
-        <Table
+        <DashboardTable
           title="Projects"
           headers={[
             "Project",
@@ -24,8 +25,8 @@ export default function Projects() {
           ]}
         >
           {rows.map((row) => (
-            <tr key={row.directory}>
-              <th scope="row">
+            <TableRow key={row.directory}>
+              <TableHead scope="row">
                 <div className="identity">
                   <span className="identity-icon">
                     <Folder size={16} />
@@ -42,25 +43,25 @@ export default function Projects() {
                     <div className="mono muted">{row.directory}</div>
                   </div>
                 </div>
-              </th>
-              <td>
+              </TableHead>
+              <TableCell>
                 <div className="grid gap-1">
                   {row.agents.map((id) => (
                     <AgentBadge key={id} id={id} />
                   ))}
                 </div>
-              </td>
-              <td className="numeric mono">{row.sessions}</td>
-              <td className="numeric mono">
+              </TableCell>
+              <TableCell className="numeric mono">{row.sessions}</TableCell>
+              <TableCell className="numeric mono">
                 <Tokens metrics={row} />
-              </td>
-              <td className="numeric mono">
+              </TableCell>
+              <TableCell className="numeric mono">
                 <Cost metrics={row} />
-              </td>
-              <td>{timestamp(row.lastActivity)}</td>
-            </tr>
+              </TableCell>
+              <TableCell>{timestamp(row.lastActivity)}</TableCell>
+            </TableRow>
           ))}
-        </Table>
+        </DashboardTable>
       ) : (
         <Empty />
       )}
