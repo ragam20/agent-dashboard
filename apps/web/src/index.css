@@ -650,55 +650,12 @@
     line-height: 16px;
   }
 
-  .demo-badge,
-  .status-badge,
-  .agent-badge,
-  .price-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 550;
-    line-height: 18px;
-    white-space: nowrap;
-  }
-  .demo-badge {
-    padding: 3px var(--space-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    color: var(--on-surface);
-  }
-  .demo-badge > span,
   .status-badge > span {
     display: inline-block;
     width: 6px;
     height: 6px;
     border-radius: 50%;
     background: currentColor;
-  }
-  .demo-badge > span {
-    color: var(--primary);
-  }
-  .status-badge {
-    padding: 2px 7px;
-    border-radius: var(--radius);
-    color: var(--on-surface);
-    background: var(--secondary);
-  }
-  .status-running,
-  .price-badge--configured {
-    color: var(--success);
-    background: #f0fdf4;
-  }
-
-  .status-unknown,
-  .price-badge--unpriced {
-    color: var(--warning);
-    background: #fefce8;
-  }
-  .price-badge {
-    padding: 2px 7px;
-    border-radius: var(--radius);
   }
   .agent-mark {
     display: grid;
@@ -709,7 +666,7 @@
     color: var(--primary-hover);
     background: var(--accent);
   }
-  .agent-claude .agent-mark {
+  .agent-claude-code .agent-mark {
     background: #fff7ed;
     color: #9a3412;
   }
@@ -759,7 +716,7 @@
     color: var(--primary-hover);
     background: var(--accent);
   }
-  .running-icon.claude {
+  .running-icon.claude-code {
     color: #9a3412;
     background: #fff7ed;
   }

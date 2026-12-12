@@ -1,39 +1,104 @@
+import { useId, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { AgentBadge } from "@/components/dashboard";
-import { agents } from "@/lib/dummy";
-import { sourceStatus, type Source } from "@/lib/demo";
+import { Button } from "@/components/ui/button";
+import { onboardingKey } from "@/features/onboarding/api/get-onboarding";
+import type { AgentSource, OnboardingConfiguration, SourceInput } from "@/types/onboarding";
+import type { ApiResponse } from "@/types/response";
+
+const statusLabels = {
+  detected: "Detected",
+  missing: "Directory missing",
+  inaccessible: "Directory inaccessible",
+  not_directory: "Path is not a directory",
+};
 
 export function Sources({
   sources,
-  onChange,
+  save,
+  submitLabel,
+  onSaved,
 }: {
-  sources: Source[];
-  onChange: (sources: Source[]) => void;
+  sources: AgentSource[];
+  save: (sources: SourceInput[]) => Promise<OnboardingConfiguration>;
+  submitLabel: string;
+  onSaved?: () => void;
 }) {
+  const formId = useId();
+  const client = useQueryClient();
+  const [draft, setDraft] = useState<AgentSource[] | null>(null);
+  const mutation = useMutation({
+    mutationFn: save,
+    onSuccess: async (configuration) => {
+      await client.cancelQueries({ queryKey: onboardingKey });
+      onSaved?.();
+      client.setQueryData(onboardingKey, configuration);
+      setDraft(null);
+    },
+    onError: (error) => {
+      if (isAxiosError(error) && error.response?.status === 409) {
+        void client.invalidateQueries({ queryKey: onboardingKey });
+      }
+    },
+  });
+  const response = isAxiosError<ApiResponse<never>>(mutation.error)
+    ? mutation.error.response?.data
+    : undefined;
+  const errors = response?.success === false ? response.errorInfo : undefined;
+  const rows = draft ?? sources;
+
+  function change(agentId: AgentSource["agentId"], fields: Partial<AgentSource>) {
+    mutation.reset();
+    setDraft(
+      rows.map((source) => (source.agentId === agentId ? { ...source, ...fields } : source)),
+    );
+  }
+
   return (
-    <div className="grid gap-4">
-      {sources.map((source) => {
-        const agent = agents.find((item) => item.id === source.id)!;
-        function change(fields: Partial<Source>) {
-          onChange(sources.map((item) => (item === source ? { ...item, ...fields } : item)));
-        }
-        const status = sourceStatus(source);
+    <form
+      className="grid gap-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (mutation.isPending) return;
+        mutation.mutate(
+          rows.map(({ agentId, discoveryType, enabled, directory }) =>
+            discoveryType === "manual"
+              ? { agentId, discoveryType, enabled, directory }
+              : { agentId, discoveryType, enabled },
+          ),
+        );
+      }}
+    >
+      {rows.map((source, index) => {
+        const saved = sources.find(({ agentId }) => agentId === source.agentId);
+        const status = saved?.directory === source.directory ? saved.status : undefined;
+        const error = errors?.details.find(
+          ({ field }) => field === "sources." + index + ".directory",
+        );
+        const errorId = formId + "-" + source.agentId;
         return (
-          <fieldset key={source.id} className="grid gap-3 border-t pt-4">
+          <fieldset
+            key={source.agentId}
+            disabled={mutation.isPending}
+            className="grid min-w-0 gap-3 border-t pt-4"
+          >
+            <legend className="sr-only">{source.name}</legend>
             <div className="flex flex-wrap items-center gap-2">
-              <AgentBadge id={source.id} />
+              <AgentBadge id={source.agentId} />
               <span
                 className={
-                  status === "Detected" ? "text-xs text-green-700" : "text-xs text-amber-800"
+                  status === "detected" ? "text-xs text-[var(--success)]" : "text-xs muted"
                 }
               >
-                {status}
+                {status ? statusLabels[status] : "Checked when saved"}
               </span>
               <label className="ml-auto flex items-center gap-2">
                 <input
                   type="checkbox"
                   checked={source.enabled}
-                  onChange={(e) => change({ enabled: e.target.checked })}
-                  aria-label={"Enable " + agent.name}
+                  onChange={(event) => change(source.agentId, { enabled: event.target.checked })}
+                  aria-label={"Enable " + source.name}
                 />
                 Enabled
               </label>
@@ -42,34 +107,54 @@ export function Sources({
               <label className="field">
                 Discovery
                 <select
-                  value={source.automatic ? "auto" : "custom"}
-                  onChange={(e) =>
-                    change({ automatic: e.target.value === "auto", directory: agent.source })
+                  value={source.discoveryType}
+                  onChange={(event) =>
+                    change(source.agentId, {
+                      discoveryType: event.target.value === "manual" ? "manual" : "automatic",
+                      directory: source.automaticDirectory,
+                    })
                   }
                 >
-                  <option value="auto">Automatic</option>
-                  <option value="custom">Custom</option>
+                  <option value="automatic">Automatic</option>
+                  <option value="manual">Custom</option>
                 </select>
               </label>
-              <label className="field flex-1 basis-44">
-                Sample directory
+              <label className="field min-w-0 flex-1 basis-44">
+                Directory
                 <input
                   className="mono read-only:bg-muted"
                   value={source.directory}
-                  readOnly={source.automatic}
+                  readOnly={source.discoveryType === "automatic"}
                   required
                   pattern=".*\S.*"
-                  onChange={(e) => change({ directory: e.target.value })}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? errorId : undefined}
+                  onChange={(event) => change(source.agentId, { directory: event.target.value })}
                 />
               </label>
             </div>
+            {error && (
+              <p id={errorId} className="form-error" role="alert">
+                {error.messages.join(" ")}
+              </p>
+            )}
           </fieldset>
         );
       })}
-      <p className="text-xs text-muted-foreground">
-        Demo paths only. Use “missing” or “inaccessible” in a custom path to preview discovery
-        errors.
-      </p>
-    </div>
+      {mutation.isError &&
+        (!errors?.details.length ||
+          errors.details.some(({ field }) => !/^sources\.\d+\.directory$/.test(field))) && (
+          <p className="form-error" role="alert">
+            {errors?.message ??
+              "Could not save sources. Check that Agent Monitor is running and try again."}
+          </p>
+        )}
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {mutation.isSuccess && !onSaved && <p role="status">Sources saved.</p>}
+        <Button type="submit" disabled={mutation.isPending}>
+          {mutation.isPending ? "Saving…" : submitLabel}
+        </Button>
+      </div>
+    </form>
   );
 }

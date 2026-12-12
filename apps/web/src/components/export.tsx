@@ -22,7 +22,7 @@ export function Export({ initial = "sessions" }: { initial?: ExportType }) {
         Export CSV
       </DialogTrigger>
       <DialogContent>
-        <DialogTitle>Export demo data</DialogTitle>
+        <DialogTitle>Export data</DialogTitle>
         <DialogDescription>
           Download every matching row across all pages, using the current filters.
         </DialogDescription>

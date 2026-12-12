@@ -1,11 +1,11 @@
+import { Badge } from "@/components/ui/badge";
 import { Link } from "react-router";
 import { TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { AgentBadge, Cost, Empty, Panel, DashboardTable, Tokens } from "@/components/dashboard";
 import { Export } from "@/components/export";
-import { PricingDialog } from "@/features/models/components/pricing-dialog";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { paths } from "@/config/paths";
-import { models } from "@/lib/dummy";
+import { modelsFor } from "@/lib/filters";
 import { percentage } from "@/lib/formatters";
 import { keys, usageMetrics } from "@/lib/pricing";
 
@@ -15,7 +15,7 @@ export default function Models() {
     scope.usage.filter((row) => row.modelId === null),
     prices,
   );
-  const rows = models
+  const rows = modelsFor(source)
     .filter(
       (model) =>
         (!global.has("agent") || model.agentId === global.get("agent")) &&
@@ -39,7 +39,7 @@ export default function Models() {
   return (
     <Panel
       title="Models and pricing"
-      description="Illustrative demo rates in USD per million tokens. Estimates use the rates in effect at the time of usage."
+      description="Rates are in USD per million tokens. Estimates use the rates in effect at the time of usage."
       table
       action={<Export initial="pricing" />}
     >
@@ -53,7 +53,6 @@ export default function Models() {
             "#Estimated cost",
             "#Pricing coverage",
             "Current pricing",
-            "Actions",
           ]}
         >
           {rows.map((row) => (
@@ -74,22 +73,20 @@ export default function Models() {
               </TableCell>
               <TableCell className="numeric mono">{percentage(row.metrics.coverage)}</TableCell>
               <TableCell>
-                <span
+                <Badge
+                  variant="secondary"
                   className={
-                    "price-badge " +
+                    "h-auto rounded-md px-[7px] py-0.5 " +
                     (row.status === "Configured"
-                      ? "price-badge--configured"
-                      : "price-badge--unpriced")
+                      ? "bg-green-50 text-[var(--success)]"
+                      : "bg-yellow-50 text-[var(--warning)]")
                   }
                 >
                   {row.status}
-                </span>
+                </Badge>
                 <div className="text-xs muted mt-1">
                   {row.versions.length} {row.versions.length === 1 ? "version" : "versions"}
                 </div>
-              </TableCell>
-              <TableCell>
-                <PricingDialog model={row.id} />
               </TableCell>
             </TableRow>
           ))}
@@ -120,14 +117,14 @@ export default function Models() {
               </TableCell>
               <TableCell className="numeric mono">N/A</TableCell>
               <TableCell className="numeric mono">{percentage(unknown.coverage)}</TableCell>
-              <TableCell colSpan={2}>Model ID unavailable</TableCell>
+              <TableCell>Model ID unavailable</TableCell>
             </TableRow>
           )}
         </DashboardTable>
       ) : (
         <Empty
           title="No models for this profile"
-          hint="Import sample sessions in Settings or choose another profile."
+          hint="Models will appear here when session history is imported."
         />
       )}
     </Panel>

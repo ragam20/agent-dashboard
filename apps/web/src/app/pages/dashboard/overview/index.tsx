@@ -18,11 +18,10 @@ import { activityMetrics, projectRows, usageBy } from "@/lib/analytics";
 import { filtered, projectFor } from "@/lib/filters";
 import { previous, timestamp } from "@/lib/dates";
 import { count, percentage } from "@/lib/formatters";
-import { agents } from "@/lib/dummy";
 import { paths } from "@/config/paths";
 
 export default function Overview() {
-  const { source, scope, global, period, prices, link } = useDashboard();
+  const { configuration, source, scope, global, period, prices, link } = useDashboard();
   const totals = activityMetrics(scope, prices);
   const prior = period ? activityMetrics(filtered(source, global, previous(period)), prices) : null;
   const running = source.sessions.filter(
@@ -66,7 +65,8 @@ export default function Overview() {
           title="No imported sessions"
           action={<More to={link(paths.settings)}>Manage sources</More>}
         >
-          Enable a sample source and rescan, or reimport excluded sessions in Settings.
+          You can manage your source directories in Settings. Historical import is not available
+          yet.
         </Panel>
       )}
       <div className="stat-grid">
@@ -107,12 +107,7 @@ export default function Overview() {
           icon={PiggyBank}
           note={delta("savings")}
         />
-        <Stat
-          label="Running sessions"
-          value={running.length}
-          icon={Activity}
-          note="Current demo estimate"
-        />
+        <Stat label="Running sessions" value={running.length} icon={Activity} />
       </div>
       <div className="overview-grid">
         <Panel
@@ -142,8 +137,8 @@ export default function Overview() {
                     <span className="running-meta">
                       <strong className="mono">{row.externalId}</strong>
                       <small>
-                        {agents.find((agent) => agent.id === row.agentId)?.name} ·{" "}
-                        {projectFor(row)?.name ?? "Unknown"}
+                        {configuration.sources.find((agent) => agent.agentId === row.agentId)?.name}{" "}
+                        · {projectFor(row)?.name ?? "Unknown"}
                       </small>
                     </span>
                     <StatusBadge status={row.status} />

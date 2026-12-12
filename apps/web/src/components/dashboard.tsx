@@ -1,9 +1,16 @@
+import { Badge } from "@/components/ui/badge";
 import type { ReactNode } from "react";
 import { ChartNoAxesColumn, ChevronRight, SquareTerminal, type LucideIcon } from "lucide-react";
 import { Link } from "react-router";
-import { Table, TableBody, TableCaption, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import claude from "@/assets/claude-mark.svg";
-import { agents } from "@/lib/dummy";
 import { compact, count, money, percentage } from "@/lib/formatters";
 import { categories, keys, percent, type Metrics } from "@/lib/pricing";
 import type { Status } from "@/types/dashboard";
@@ -85,20 +92,34 @@ export function Empty({
 }
 export function AgentBadge({ id }: { id: string }) {
   return (
-    <span className={"agent-badge agent-" + id}>
+    <Badge variant="outline" className={"h-auto gap-1.5 border-transparent p-0 agent-" + id}>
       <span className="agent-mark">
-        {id === "claude" ? <img src={claude} alt="" width={14} /> : <SquareTerminal size={14} />}
+        {id === "claude-code" ? (
+          <img src={claude} alt="" width={14} />
+        ) : (
+          <SquareTerminal size={14} />
+        )}
       </span>
-      {agents.find((agent) => agent.id === id)?.name}
-    </span>
+      {id === "claude-code" ? "Claude Code" : id === "codex" ? "Codex" : id}
+    </Badge>
   );
 }
 export function StatusBadge({ status }: { status: Status }) {
   return (
-    <span className={"status-badge status-" + status.toLowerCase()}>
-      <span />
+    <Badge
+      variant="secondary"
+      className={
+        "status-badge h-auto gap-1.5 rounded-md px-[7px] py-0.5 " +
+        (status === "Running"
+          ? "bg-green-50 text-[var(--success)]"
+          : status === "Unknown"
+            ? "bg-yellow-50 text-[var(--warning)]"
+            : "text-[var(--on-surface)]")
+      }
+    >
+      <span aria-hidden />
       {status}
-    </span>
+    </Badge>
   );
 }
 export function Cost({ metrics, savings = false }: { metrics: Metrics; savings?: boolean }) {
@@ -149,7 +170,12 @@ export function DashboardTable({
 }) {
   return (
     <Table
-      containerProps={{ role: "region", "aria-label": title, tabIndex: 0, className: "table-scroll" }}
+      containerProps={{
+        role: "region",
+        "aria-label": title,
+        tabIndex: 0,
+        className: "table-scroll",
+      }}
     >
       <TableCaption className="sr-only mt-0">{title}</TableCaption>
       <TableHeader>

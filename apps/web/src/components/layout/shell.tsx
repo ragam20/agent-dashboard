@@ -14,8 +14,7 @@ import {
 import logo from "@/assets/monitor.svg";
 import { env } from "@/config/env";
 import { paths } from "@/config/paths";
-import { agents } from "@/lib/dummy";
-import { dateKey, presets, timestamp } from "@/lib/dates";
+import { dateKey, presets } from "@/lib/dates";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { Button } from "@/components/ui/button";
 
@@ -40,7 +39,7 @@ const pages = [
     Layers,
     "Review model usage and configure the rates behind your estimates.",
   ],
-  [paths.settings, "Settings", Settings, "Manage demo agent sources and synchronization."],
+  [paths.settings, "Settings", Settings, "Manage agent source directories."],
 ] as const;
 
 function Dates() {
@@ -125,7 +124,8 @@ function Dates() {
 export function Shell() {
   const { pathname } = useLocation();
   const { id } = useParams();
-  const { data, params, link, update, refresh } = useDashboard();
+  const { configuration, params, link, update, refresh, refreshing, refreshFailed } =
+    useDashboard();
   const page = pages.find(([path]) => path === pathname || (id && path === paths.sessions));
   const name = page?.[1] ?? "Page not found";
   useEffect(() => {
@@ -151,8 +151,8 @@ export function Shell() {
             onChange={(event) => update({ agent: event.target.value })}
           >
             <option value="">All agents</option>
-            {agents.map((agent) => (
-              <option key={agent.id} value={agent.id}>
+            {configuration.sources.map((agent) => (
+              <option key={agent.agentId} value={agent.agentId}>
                 {agent.name}
               </option>
             ))}
@@ -175,8 +175,8 @@ export function Shell() {
             <Activity size={16} />
           </span>
           <div>
-            <strong>Demo sync</strong>
-            <span>{data.synced ? timestamp(data.synced) : "No imports yet"}</span>
+            <strong>Session history</strong>
+            <span>No imports yet</span>
           </div>
         </div>
       </aside>
@@ -196,17 +196,23 @@ export function Shell() {
             )}
           </div>
           <div className="topbar-actions">
-            <span className="demo-badge">
-              <span />
-              Demo data
-            </span>
-            <Button variant="outline" aria-label="Refresh demo data" onClick={refresh}>
+            <Button
+              variant="outline"
+              aria-label="Refresh source status"
+              onClick={refresh}
+              disabled={refreshing}
+            >
               <RefreshCw />
               <span>Refresh</span>
             </Button>
           </div>
         </header>
         <main id="main-content" tabIndex={-1}>
+          {refreshFailed && (
+            <p className="form-error" role="status">
+              Could not refresh source status. Try again.
+            </p>
+          )}
           {page && !id && (
             <header className="page-heading">
               <div>

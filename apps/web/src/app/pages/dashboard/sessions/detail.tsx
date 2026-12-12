@@ -13,7 +13,6 @@ import {
   DashboardTable,
   Tokens,
 } from "@/components/dashboard";
-import { DeleteSession } from "@/features/sessions/components/delete-session";
 import { paths } from "@/config/paths";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { activityMetrics } from "@/lib/analytics";
@@ -75,7 +74,6 @@ export default function SessionDetail() {
           <h1 className="mono">{session.externalId}</h1>
           <p className="muted">Full session history</p>
         </div>
-        <DeleteSession session={session} back={back} />
       </div>
       <div className="two-columns">
         <Panel title="Session information">

@@ -26,11 +26,15 @@ export function canonical(path: string): string {
   return join(canonical(parent), basename(path));
 }
 
+export function automaticDirectories() {
+  return {
+    codex: resolve(env.CODEX_HOME ?? join(homedir(), ".codex"), "sessions"),
+    "claude-code": resolve(env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects"),
+  };
+}
+
 function validateStorage(path: string) {
-  const sources = [
-    join(env.CODEX_HOME ?? join(homedir(), ".codex"), "sessions"),
-    join(env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects"),
-  ];
+  const sources = Object.values(automaticDirectories());
   const target = canonical(path);
   for (const source of sources.map(canonical)) {
     if (target === source || target.startsWith(source + sep)) {

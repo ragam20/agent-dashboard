@@ -1,9 +1,17 @@
 import type { Scope, Session } from "@/types/dashboard";
 import { inPeriod, type Period } from "./dates";
-import { projects } from "./dummy";
 
-export const projectFor = (session: Session) =>
-  projects.find((project) => project.id === session.projectId);
+export const projectFor = (session: Session) => session.project;
+
+export function modelsFor(source: Scope) {
+  const sessions = new Map(source.sessions.map(({ id, agentId }) => [id, agentId]));
+  const models = new Map<string, string>();
+  for (const { modelId, sessionId } of [...source.turns, ...source.usage]) {
+    const agentId = sessions.get(sessionId);
+    if (modelId && agentId) models.set(modelId, agentId);
+  }
+  return Array.from(models, ([id, agentId]) => ({ id, agentId }));
+}
 export const globalKeys = ["agent", "range", "from", "to"];
 export function globalParams(params: URLSearchParams) {
   return new URLSearchParams([...params].filter(([key]) => globalKeys.includes(key)));

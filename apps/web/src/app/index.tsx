@@ -1,11 +1,10 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
 import { env } from "@/config/env";
 import { paths } from "@/config/paths";
-import { readDemo, saveDemo, visibleData, type Demo } from "@/lib/demo";
-import { createData } from "@/lib/dummy";
+import { getOnboarding, onboardingKey } from "@/features/onboarding/api/get-onboarding";
+import type { Scope, Prices } from "@/types/dashboard";
 import { DashboardContext, useDashboardState, type WorkspaceState } from "@/hooks/use-dashboard";
 import { Shell } from "@/components/layout/shell";
 import Onboarding from "./pages/onboarding";
@@ -21,9 +20,13 @@ const Models = lazy(() => import("./pages/dashboard/models"));
 const Settings = lazy(() => import("./pages/dashboard/settings"));
 
 const client = new QueryClient({
-  defaultOptions: { queries: { networkMode: "always", retry: false } },
+  defaultOptions: {
+    queries: { networkMode: "always", retry: false },
+    mutations: { networkMode: "always" },
+  },
 });
-const storeKey = ["demo"];
+const emptyScope: Scope = { sessions: [], turns: [], usage: [], events: [] };
+const emptyPrices: Prices = {};
 
 function Dashboard(props: WorkspaceState) {
   const state = useDashboardState(props);
@@ -52,67 +55,39 @@ function Dashboard(props: WorkspaceState) {
 
 function Workspace() {
   const location = useLocation();
-  const [notice, setNotice] = useState("");
-  const { data, isError, refetch, dataUpdatedAt } = useQuery({
-    queryKey: storeKey,
-    queryFn: readDemo,
+  const [completedOn, setCompletedOn] = useState<string>();
+  const { data, isError, isFetching, refetch, dataUpdatedAt } = useQuery({
+    queryKey: onboardingKey,
+    queryFn: getOnboarding,
   });
-  const anchor = data?.anchor;
-  const all = useMemo(() => (anchor ? createData(anchor) : null), [anchor]);
-  const source = useMemo(() => (data && all ? visibleData(all, data) : null), [all, data]);
-  useEffect(() => {
-    void refetch();
-  }, [location.key, refetch]);
-  useEffect(() => {
-    const onFocus = () => void refetch();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [refetch]);
-  useEffect(() => {
-    if (!notice) return;
-    const timeout = window.setTimeout(() => setNotice(""), 4500);
-    return () => window.clearTimeout(timeout);
-  }, [notice]);
-  function save(next: Demo, message: string) {
-    try {
-      saveDemo(next);
-      client.setQueryData(storeKey, next);
-      setNotice(message);
-      return true;
-    } catch {
-      setNotice("Could not save changes. Check browser storage and try again.");
-      return false;
-    }
+  const refresh = () => void refetch();
+  if (!data) {
+    return isError ? (
+      <ErrorPage retry={refresh} />
+    ) : (
+      <main role="status">Loading agent sources…</main>
+    );
   }
-  function refresh() {
-    void client
-      .invalidateQueries({ queryKey: storeKey })
-      .then(() => setNotice("Demo data refreshed."));
+  if (location.pathname === paths.onboarding && (!data.completed || completedOn === location.key)) {
+    return (
+      <Onboarding
+        sources={data.sources}
+        saved={data.completed}
+        onSaved={() => setCompletedOn(location.key)}
+      />
+    );
   }
-  if (isError) return <ErrorPage retry={() => void refetch()} />;
-  if (data === undefined) return <main role="status">Loading demo data…</main>;
-  const onboarding = location.pathname === paths.onboarding;
+  if (!data.completed) return <Navigate to={paths.onboarding} replace />;
   return (
-    <>
-      {notice && (
-        <div
-          role="status"
-          className="fixed bottom-5 right-5 z-[60] flex max-w-[90vw] items-center gap-4 rounded-lg border bg-card px-4 py-3 shadow-md"
-        >
-          {notice}
-          <button aria-label="Dismiss" onClick={() => setNotice("")}>
-            <X size={16} />
-          </button>
-        </div>
-      )}
-      {data && source ? (
-        <Dashboard source={source} data={data} now={dataUpdatedAt} save={save} refresh={refresh} />
-      ) : onboarding ? (
-        <Onboarding onComplete={(demo) => save(demo, "")} />
-      ) : (
-        <Navigate to={paths.onboarding} replace />
-      )}
-    </>
+    <Dashboard
+      source={emptyScope}
+      prices={emptyPrices}
+      configuration={data}
+      now={dataUpdatedAt}
+      refreshing={isFetching}
+      refreshFailed={isError}
+      refresh={refresh}
+    />
   );
 }
 

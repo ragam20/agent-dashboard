@@ -3,15 +3,17 @@ import { useLocation, useSearchParams } from "react-router";
 import { paths } from "@/config/paths";
 import { periodFor } from "@/lib/dates";
 import { globalParams, filtered } from "@/lib/filters";
-import type { Demo } from "@/lib/demo";
-import type { Scope } from "@/types/dashboard";
+import type { Prices, Scope } from "@/types/dashboard";
+import type { OnboardingConfiguration } from "@/types/onboarding";
 
 export type WorkspaceState = {
-  data: Demo;
+  configuration: OnboardingConfiguration;
+  prices: Prices;
   source: Scope;
   now: number;
   refresh: () => void;
-  save: (data: Demo, message: string) => boolean;
+  refreshing: boolean;
+  refreshFailed: boolean;
 };
 export const DashboardContext = createContext<ReturnType<typeof useDashboardState> | null>(null);
 export function useDashboard() {
@@ -45,7 +47,6 @@ export function useDashboardState(context: WorkspaceState) {
     period,
     link,
     update,
-    prices: context.data.prices,
     scope: filtered(context.source, local ? params : global, period),
   };
 }

@@ -1,14 +1,26 @@
-import { Popover } from "@base-ui/react/popover";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDashboard } from "@/hooks/use-dashboard";
-import { models, projects } from "@/lib/dummy";
+import { modelsFor, projectFor } from "@/lib/filters";
 
 export function Filters({ search = false }: { search?: boolean }) {
   const { source, params, update } = useDashboard();
   const options: Record<string, [string, string[]]> = {
-    model: ["Model", [...models.map((model) => model.id), "unknown"]],
-    project: ["Project", [...projects.map((project) => project.directory), "unknown"]],
+    model: [
+      "Model",
+      [
+        ...modelsFor(source).map((model) => model.id),
+        ...(source.turns.some(({ modelId }) => modelId === null) ||
+        source.usage.some(({ modelId }) => modelId === null)
+          ? ["unknown"]
+          : []),
+      ],
+    ],
+    project: [
+      "Project",
+      [...new Set(source.sessions.map((session) => projectFor(session)?.directory ?? "unknown"))],
+    ],
     status: ["Status", ["Running", "Idle", "Unknown"]],
     effort: [
       "Reasoning effort",
@@ -41,8 +53,8 @@ export function Filters({ search = false }: { search?: boolean }) {
         return (
           <div key={key} className="field">
             <span>{title}</span>
-            <Popover.Root>
-              <Popover.Trigger
+            <Popover>
+              <PopoverTrigger
                 aria-label={title + " filter"}
                 className="flex h-9 min-w-0 items-center justify-between rounded-lg border bg-card px-2.5 font-normal"
               >
@@ -50,34 +62,33 @@ export function Filters({ search = false }: { search?: boolean }) {
                   {selected.length > 1 ? selected.length + " selected" : (selected[0] ?? "All")}
                 </span>
                 <ChevronDown size={14} />
-              </Popover.Trigger>
-              <Popover.Portal>
-                <Popover.Positioner sideOffset={4} align="start" className="z-30">
-                  <Popover.Popup className="grid max-h-64 min-w-44 max-w-[90vw] gap-1 overflow-auto rounded-lg border bg-card p-2 shadow-md">
-                    {values.map((value) => (
-                      <label
-                        key={value}
-                        className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-muted"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selected.includes(value)}
-                          onChange={(e) =>
-                            update({
-                              [key]: e.target.checked
-                                ? [...selected, value]
-                                : selected.filter((item) => item !== value),
-                            })
-                          }
-                        />
-                        {value === "unknown" ? "Unknown" : value}
-                      </label>
-                    ))}
-                    {!values.length && <p>No options available</p>}
-                  </Popover.Popup>
-                </Popover.Positioner>
-              </Popover.Portal>
-            </Popover.Root>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                className="grid h-auto max-h-64 w-auto min-w-44 max-w-[90vw] gap-1 overflow-auto border bg-card p-2 ring-0"
+              >
+                {values.map((value) => (
+                  <label
+                    key={value}
+                    className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-muted"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(value)}
+                      onChange={(e) =>
+                        update({
+                          [key]: e.target.checked
+                            ? [...selected, value]
+                            : selected.filter((item) => item !== value),
+                        })
+                      }
+                    />
+                    {value === "unknown" ? "Unknown" : value}
+                  </label>
+                ))}
+                {!values.length && <p>No options available</p>}
+              </PopoverContent>
+            </Popover>
           </div>
         );
       })}

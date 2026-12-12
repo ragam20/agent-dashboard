@@ -1,16 +1,14 @@
 export type Status = "Running" | "Idle" | "Unknown";
-export type Agent = { id: string; name: string; source: string };
 export type Project = { id: string; name: string; directory: string };
 export type Session = {
   id: string;
   externalId: string;
   agentId: string;
-  projectId: string | null;
+  project?: Project;
   status: Status;
   startedAt: number;
   lastActivity: number;
   parentId: string | null;
-  missingSource?: boolean;
 };
 export type Turn = {
   id: string;

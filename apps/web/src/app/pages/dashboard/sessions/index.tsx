@@ -1,11 +1,17 @@
 import { Link, useLocation } from "react-router";
 import { ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { AgentBadge, Cost, Empty, StatusBadge, Tokens } from "@/components/dashboard";
 import { Button } from "@/components/ui/button";
 import { Filters } from "@/components/filters";
 import { Export } from "@/components/export";
-import { DeleteSession } from "@/features/sessions/components/delete-session";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { paths } from "@/config/paths";
 import { slice, projectFor } from "@/lib/filters";
@@ -21,7 +27,7 @@ const sortable = {
 const size = 10;
 
 export default function Sessions() {
-  const { params, scope, prices, update, link } = useDashboard();
+  const { params, source, scope, prices, update, link } = useDashboard();
   const location = useLocation();
   const key = params.get("sort") ?? "lastActivity";
   const sort = (Object.hasOwn(sortable, key) ? key : "lastActivity") as keyof typeof sortable;
@@ -70,7 +76,9 @@ export default function Sessions() {
             <TableHeader>
               <TableRow>
                 {["Session ID", "Agent", "Project", "Model", "Status"].map((label) => (
-                  <TableHead key={label} scope="col">{label}</TableHead>
+                  <TableHead key={label} scope="col">
+                    {label}
+                  </TableHead>
                 ))}
                 {Object.entries(sortable).map(([field, label]) => (
                   <TableHead
@@ -93,9 +101,6 @@ export default function Sessions() {
                     </button>
                   </TableHead>
                 ))}
-                <TableHead scope="col">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -134,9 +139,6 @@ export default function Sessions() {
                     <TableCell className="numeric mono">
                       <Cost metrics={row} />
                     </TableCell>
-                    <TableCell>
-                      <DeleteSession session={session} />
-                    </TableCell>
                   </TableRow>
                 );
               })}
@@ -170,7 +172,14 @@ export default function Sessions() {
           )}
         </>
       ) : (
-        <Empty title="No matching sessions" hint="Change your search or clear the filters." />
+        <Empty
+          title={source.sessions.length ? "No matching sessions" : "No imported sessions"}
+          hint={
+            source.sessions.length
+              ? "Change your search or clear the filters."
+              : "Historical import is not available yet."
+          }
+        />
       )}
     </section>
   );
