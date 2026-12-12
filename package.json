@@ -1,0 +1,34 @@
+{
+  "name": "agent-dashboard",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check",
+
+    "lint:fix": "oxlint --fix",
+    "lint:web": "oxlint apps/web",
+    "lint:server": "oxlint apps/server"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.29.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.29.0",
+  "type": "module",
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "oxlint": "^1.97.0",
+    "prettier": "^3.10.2",
+    "typescript": "^7.0.2"
+  }
+}
