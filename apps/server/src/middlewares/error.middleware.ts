@@ -59,14 +59,24 @@ export function errorMiddleware(
     } else if (err instanceof URIError) {
       status = 400;
       message = "Invalid URL encoding";
-    } else if (!isProduction) {
+    } else if (!_req.originalUrl.startsWith("/api/sessions") && !isProduction) {
       message = err.message;
     }
   }
 
-  const code = err instanceof ZodError ? "VALIDATION_ERROR" : getHttpErrorCode(status);
+  const code =
+    err instanceof HttpException && err.code
+      ? err.code
+      : status === 400
+        ? "VALIDATION_ERROR"
+        : getHttpErrorCode(status);
   const response = errorResponse({ code, message, details });
-  if (!isProduction && err instanceof Error && err.stack) {
+  if (
+    !_req.originalUrl.startsWith("/api/sessions") &&
+    !isProduction &&
+    err instanceof Error &&
+    err.stack
+  ) {
     // Parser errors can include fragments of the request in their original message.
     const frames = err.stack.split("\n").filter((line) => line.startsWith("    at "));
     response.stack = [message, ...frames].join("\n");

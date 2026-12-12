@@ -275,10 +275,6 @@
     color: var(--on-surface);
     font-size: 12px;
   }
-  .profile-control select {
-    background: var(--surface);
-    font-size: 13px;
-  }
   .main-nav {
     display: grid;
     gap: var(--space-1);
@@ -424,28 +420,16 @@
   }
   .date-picker {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
+    min-width: 0;
   }
   .range-caption {
     color: var(--subtle);
     white-space: nowrap;
     font-size: 12px;
   }
-  .custom-range {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-    align-items: end;
-    gap: var(--space-2);
-    max-width: 100%;
-  }
-  .custom-range .form-error {
-    grid-column: 1 / -1;
-  }
-  .custom-range input {
-    min-width: 0;
-  }
-
   .stat-grid,
   .overview-grid,
   .two-columns {
@@ -499,7 +483,14 @@
       clip-path: inset(50%);
     }
     .sidebar-footer {
-      display: none;
+      grid-column: 1 / -1;
+      padding: 0 0 var(--space-2);
+      border: 0;
+    }
+    .sidebar-footer div {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
     }
     .main-nav {
       display: grid;
@@ -537,8 +528,7 @@
       justify-items: start;
       max-width: 100%;
     }
-    .date-controls:has(.custom-range),
-    .custom-range {
+    .date-controls:has(button[aria-label="Choose custom date range"]) {
       width: 100%;
     }
     .stat-grid,
@@ -560,13 +550,6 @@
   @media (max-width: 380px) {
     .nav-item svg {
       display: none;
-    }
-    .custom-range {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .custom-range > button {
-      grid-column: 1 / -1;
-      justify-self: start;
     }
     .topbar button span {
       display: none;
@@ -650,55 +633,12 @@
     line-height: 16px;
   }
 
-  .demo-badge,
-  .status-badge,
-  .agent-badge,
-  .price-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 550;
-    line-height: 18px;
-    white-space: nowrap;
-  }
-  .demo-badge {
-    padding: 3px var(--space-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    color: var(--on-surface);
-  }
-  .demo-badge > span,
   .status-badge > span {
     display: inline-block;
     width: 6px;
     height: 6px;
     border-radius: 50%;
     background: currentColor;
-  }
-  .demo-badge > span {
-    color: var(--primary);
-  }
-  .status-badge {
-    padding: 2px 7px;
-    border-radius: var(--radius);
-    color: var(--on-surface);
-    background: var(--secondary);
-  }
-  .status-running,
-  .price-badge--configured {
-    color: var(--success);
-    background: #f0fdf4;
-  }
-
-  .status-unknown,
-  .price-badge--unpriced {
-    color: var(--warning);
-    background: #fefce8;
-  }
-  .price-badge {
-    padding: 2px 7px;
-    border-radius: var(--radius);
   }
   .agent-mark {
     display: grid;
@@ -709,7 +649,7 @@
     color: var(--primary-hover);
     background: var(--accent);
   }
-  .agent-claude .agent-mark {
+  .agent-claude-code .agent-mark {
     background: #fff7ed;
     color: #9a3412;
   }
@@ -759,7 +699,7 @@
     color: var(--primary-hover);
     background: var(--accent);
   }
-  .running-icon.claude {
+  .running-icon.claude-code {
     color: #9a3412;
     background: #fff7ed;
   }
@@ -863,41 +803,6 @@
     text-align: right;
   }
 
-  .table-scroll {
-    overflow-x: auto;
-  }
-  .table-scroll:focus-visible {
-    outline-offset: -2px;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
-    font-size: 13px;
-  }
-  th,
-  td {
-    padding: var(--space-3) var(--space-4);
-    border-bottom: 1px solid var(--border);
-    vertical-align: middle;
-  }
-  thead {
-    background: var(--surface);
-    color: var(--on-surface);
-  }
-  thead th {
-    font-weight: 550;
-    white-space: nowrap;
-  }
-  tbody th {
-    font-weight: 550;
-  }
-  tbody tr:last-child > * {
-    border-bottom: 0;
-  }
-  tbody tr:hover {
-    background: var(--surface);
-  }
   .panel--table {
     padding: 0;
   }
@@ -1022,23 +927,21 @@
     gap: 12px;
     align-items: end;
   }
-  .table-scroll {
-    max-width: 100%;
-  }
   .page-content > .panel--table {
     overflow: hidden;
   }
-  .table-scroll td,
-  .table-scroll th {
-    white-space: nowrap;
-  }
 
   @media (max-width: 1100px) {
-    .stat-grid:not(.stat-grid--three) {
+    .stat-grid,
+    .stat-grid--three {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   @media (max-width: 640px) {
+    .stat-grid--overview,
+    .stat-grid--three {
+      grid-template-columns: minmax(0, 1fr);
+    }
     .panel:not(.panel--table) {
       padding: 16px;
     }
@@ -1071,4 +974,44 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
+}
+
+/* Keep dashboard table styling scoped to its scroll container. */
+.table-scroll {
+  max-width: 100%;
+}
+.table-scroll:focus-visible {
+  outline-offset: -2px;
+}
+.table-scroll [data-slot="table"] {
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+  line-height: inherit;
+}
+.table-scroll [data-slot="table-row"] {
+  border: 0;
+}
+.table-scroll [data-slot="table-row"]:hover {
+  background: var(--surface);
+}
+.table-scroll [data-slot="table-head"],
+.table-scroll [data-slot="table-cell"] {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.table-scroll [data-slot="table-header"] {
+  background: var(--surface);
+  color: var(--on-surface);
+}
+.table-scroll [data-slot="table-head"] {
+  height: auto;
+  color: inherit;
+  font-weight: 550;
+}
+.table-scroll .numeric {
+  text-align: right;
+}
+.table-scroll [data-slot="table-body"] > [data-slot="table-row"]:last-child > * {
+  border-bottom: 0;
 }

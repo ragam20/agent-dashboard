@@ -8,6 +8,27 @@
       "when": 1797072555201,
       "tag": "0000_initial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797089432716,
+      "tag": "0001_ingestion_metadata",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797090045986,
+      "tag": "0002_reconcile_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797091112856,
+      "tag": "0003_source_sync",
+      "breakpoints": true
     }
   ]
 }

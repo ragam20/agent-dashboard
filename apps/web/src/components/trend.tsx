@@ -7,29 +7,47 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { buckets, timestamp } from "@/lib/dates";
-import { useDashboard } from "@/hooks/use-dashboard";
-import { usageMetrics } from "@/lib/pricing";
-import { money, compact } from "@/lib/formatters";
-import { Empty, Table } from "./dashboard";
+import { TableCell, TableRow } from "@/components/ui/table";
 
-export function Trend({ cost = false }: { cost?: boolean }) {
-  const { scope, prices, period } = useDashboard();
-  const points = buckets(scope.usage, period).map(({ at, label, rows }) => {
-    const metrics = usageMetrics(rows, prices);
-    const value =
-      cost && rows.length ? (metrics.cost === null ? null : Number(metrics.cost)) : metrics.tokens;
-    return { at, label, value, partial: cost ? metrics.partial : metrics.unknown.size > 0 };
-  });
-  if (!scope.usage.length) return <Empty />;
-  if (cost && !scope.usage.some((row) => usageMetrics([row], prices).cost !== null)) {
+import type { OverviewData } from "@/types/overview";
+import { money, compact, tokenCount } from "@/lib/formatters";
+import { Empty, DashboardTable } from "./dashboard";
+
+type Point =
+  OverviewData["trend"][number] | { at: number; estimatedCost: string | null; partial: boolean };
+export function Trend({
+  period,
+  trend,
+  cost = false,
+}: {
+  period: OverviewData["period"];
+  trend: Point[];
+  cost?: boolean;
+}) {
+  if (!trend.length)
     return (
-      <Empty
-        title="Price not configured"
-        hint="Add effective rates in Models to see estimates for this period."
-      />
+      <Empty title="No token usage in this period" hint="Try a different date range or filter." />
     );
-  }
+  const { granularity, timezone } = period;
+  const label = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    ...(granularity === "hour"
+      ? { hour: "numeric" }
+      : granularity === "month"
+        ? { month: "short", year: "numeric" }
+        : { month: "short", day: "numeric" }),
+  });
+  const timestamp = (at: number) =>
+    new Date(at).toLocaleString("en-US", { timeZone: timezone, timeZoneName: "short" });
+  const points = trend.map((row) => {
+    const raw = "tokens" in row ? row.tokens : row.estimatedCost;
+    return {
+      ...row,
+      label: label.format(row.at),
+      value: raw === null ? null : Number(raw),
+      exact: raw === null ? "N/A" : cost ? "$" + raw : tokenCount(raw),
+    };
+  });
   const format = cost ? money : compact;
   const title = cost ? "Estimated API cost" : "Total tokens";
   return (
@@ -52,13 +70,14 @@ export function Trend({ cost = false }: { cost?: boolean }) {
             tick={{ fontSize: 11 }}
           />
           <Tooltip
+            filterNull={false}
             content={({ active, payload }) => {
               const point = payload?.[0]?.payload;
               return active && point ? (
                 <div className="rounded-lg border bg-card p-3 text-xs">
                   {timestamp(point.at)}
                   <br />
-                  {title} · {format(point.value)} {point.partial ? "(partial)" : ""}
+                  {title} · {point.exact} {point.partial ? "(partial)" : ""}
                 </div>
               ) : null;
             }}
@@ -71,7 +90,8 @@ export function Trend({ cost = false }: { cost?: boolean }) {
             strokeWidth={2}
             fill="var(--accent)"
             fillOpacity={0.85}
-            dot={points.length <= 12}
+            connectNulls={false}
+            dot={points.length <= 12 || points.some((point) => point.value === null)}
             isAnimationActive={false}
           />
         </AreaChart>
@@ -85,17 +105,17 @@ export function Trend({ cost = false }: { cost?: boolean }) {
         <details className="mt-2">
           <summary>View chart data</summary>
           <div className="max-h-60 overflow-auto">
-            <Table title={title} headers={["Period", "#" + title]}>
+            <DashboardTable title={title} headers={["Period", "#" + title]}>
               {points.map((point) => (
-                <tr key={point.at}>
-                  <td>{timestamp(point.at)}</td>
-                  <td className="numeric">
-                    {point.value === null ? "N/A" : format(point.value)}{" "}
+                <TableRow key={point.at}>
+                  <TableCell>{timestamp(point.at)}</TableCell>
+                  <TableCell className="numeric">
+                    {point.value === null ? "N/A" : point.exact}{" "}
                     {point.partial && point.value !== null ? "partial" : ""}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </Table>
+            </DashboardTable>
           </div>
         </details>
       </figcaption>

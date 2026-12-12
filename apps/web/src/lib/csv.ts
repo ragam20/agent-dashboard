@@ -1,9 +1,8 @@
 import type { Prices, Scope } from "@/types/dashboard";
 import { activityMetrics } from "./analytics";
-import { projectFor, slice } from "./filters";
+import { modelsFor, projectFor, slice } from "./filters";
 import { usageMetrics, type Metrics } from "./pricing";
 import { inPeriod, type Period } from "./dates";
-import { models } from "./dummy";
 
 export const exportsByType = {
   sessions: "Session summaries",
@@ -81,7 +80,7 @@ export function downloadCsv(type: ExportType, scope: Scope, prices: Prices, peri
     }
   }
   if (type === "pricing") {
-    for (const model of models) {
+    for (const model of modelsFor(scope)) {
       const usage = scope.usage.filter((row) => row.modelId === model.id);
       if (!usage.length && !scope.turns.some((turn) => turn.modelId === model.id)) continue;
       const versions = prices[model.id] ?? [];
@@ -142,7 +141,7 @@ export function downloadCsv(type: ExportType, scope: Scope, prices: Prices, peri
   const href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const anchor = document.createElement("a");
   anchor.href = href;
-  anchor.download = "demo-" + type + ".csv";
+  anchor.download = "agent-monitor-" + type + ".csv";
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(href), 1000);
 }

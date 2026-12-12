@@ -4,9 +4,12 @@ import { z } from "zod";
 import { createdAt, timestamp, uuid } from "./columns.ts";
 import { models } from "./models.ts";
 
-const decimal = z
+export const decimal = z
   .string()
-  .regex(/^\d{1,12}(?:\.\d{1,12})?$/)
+  .regex(
+    /^\d{1,12}(?:\.\d{1,12})?$/,
+    "Enter a non-negative price with up to 12 digits on each side of the decimal point.",
+  )
   .transform((value) => {
     const [whole, fraction = ""] = value.split(".");
     const digits = fraction.replace(/0+$/, "");

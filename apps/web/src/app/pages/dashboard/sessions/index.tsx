@@ -1,140 +1,176 @@
+import { DeleteSessionDialog } from "@/features/sessions/components/delete-session-dialog";
+import { EstimatedCost, PricingCoverage } from "@/components/cost";
+import { useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router";
 import { ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { AgentBadge, Cost, Empty, StatusBadge, Tokens } from "@/components/dashboard";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { AgentBadge, StatusBadge } from "@/components/dashboard";
 import { Button } from "@/components/ui/button";
 import { Filters } from "@/components/filters";
-import { Export } from "@/components/export";
-import { DeleteSession } from "@/features/sessions/components/delete-session";
+import { Coverage, QueryState } from "@/features/dashboard/components/query-state";
+import { useSessions } from "@/features/sessions/hooks/use-sessions";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { paths } from "@/config/paths";
-import { slice, projectFor } from "@/lib/filters";
-import { activityMetrics } from "@/lib/analytics";
-import { timestamp } from "@/lib/dates";
-
+import { activityTime, tokenCount } from "@/lib/formatters";
 const sortable = {
   lastActivity: "Last activity",
   turns: "Turns",
   tokens: "Tokens",
-  cost: "Estimated cost",
 };
-const size = 10;
 
 export default function Sessions() {
-  const { params, scope, prices, update, link } = useDashboard();
+  const { params, update, link, listPosition } = useDashboard();
   const location = useLocation();
+  const query = useSessions();
+  const { data } = query;
+  const panel = useRef<HTMLElement>(null);
+  const positionKey = location.state?.listKey ?? location.key;
+  const loaded = !!data;
+  useEffect(() => {
+    const saved = listPosition.current;
+    if (!loaded || !saved || saved.key !== positionKey) return;
+    const frame = requestAnimationFrame(() => {
+      window.scrollTo(0, saved.top);
+      const table = panel.current?.querySelector(".table-scroll");
+      if (table) table.scrollLeft = saved.left;
+      listPosition.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [loaded, listPosition, positionKey]);
+  const page = data?.pagination.page ?? 1;
+  const pages = data?.pagination.totalPages ?? 0;
+  useEffect(() => {
+    if (data && !query.isFetching && page > Math.max(1, pages))
+      update({ page: String(Math.max(1, pages)) }, true);
+  }, [data, query.isFetching, page, pages, update]);
   const key = params.get("sort") ?? "lastActivity";
   const sort = (Object.hasOwn(sortable, key) ? key : "lastActivity") as keyof typeof sortable;
   const ascending = params.get("order") === "asc";
-  const rows = scope.sessions
-    .map((session) => {
-      const details = slice(scope, [session]);
-      return {
-        session,
-        models: [
-          ...new Set([...details.turns, ...details.usage].map((row) => row.modelId ?? "Unknown")),
-        ],
-        ...activityMetrics(details, prices),
-      };
-    })
-    .sort((a, b) => {
-      const left = a[sort],
-        right = b[sort];
-      if (left === null) return right === null ? 0 : 1;
-      if (right === null) return -1;
-      return (Number(left) - Number(right)) * (ascending ? 1 : -1);
-    });
-  const pages = Math.ceil(rows.length / size);
-  const page = Math.max(1, Math.min(pages, parseInt(params.get("page") ?? "1") || 1));
   return (
-    <section className="panel panel--table">
+    <section ref={panel} className="panel panel--table">
       <div className="grid gap-4 p-4 md:p-6">
         <Filters search />
-        <div className="flex items-center justify-between">
-          <p role="status" className="text-sm muted">
-            {rows.length} matching sessions
-          </p>
-          <Export />
-        </div>
+        <QueryState query={query} mode="list" />
+        {data && (
+          <>
+            <p role="status" className="text-sm muted">
+              {data.pagination.total} matching{" "}
+              {data.pagination.total === 1 ? "session" : "sessions"}
+            </p>
+            <Coverage coverage={data.coverage} />
+            {page > pages && pages > 0 && (
+              <Button variant="outline" onClick={() => update({ page: "1" })}>
+                Return to first page
+              </Button>
+            )}
+          </>
+        )}
       </div>
-      {rows.length ? (
+      {data && data.items.length > 0 && (
         <>
-          <div role="region" aria-label="Matching sessions" className="table-scroll" tabIndex={0}>
-            <table>
-              <thead>
-                <tr>
-                  {["Session ID", "Agent", "Project", "Model", "Status"].map((label) => (
-                    <th key={label}>{label}</th>
-                  ))}
-                  {Object.entries(sortable).map(([field, label]) => (
-                    <th
-                      key={field}
-                      className={field === "lastActivity" ? "" : "numeric"}
-                      aria-sort={field !== sort ? "none" : ascending ? "ascending" : "descending"}
+          <Table
+            containerProps={{
+              role: "region",
+              "aria-label": "Matching sessions",
+              tabIndex: 0,
+              className: "table-scroll",
+            }}
+          >
+            <TableHeader>
+              <TableRow>
+                {["Session ID", "Agent", "Project", "Model", "Status"].map((label) => (
+                  <TableHead key={label} scope="col">
+                    {label}
+                  </TableHead>
+                ))}
+                {Object.entries(sortable).map(([field, label]) => (
+                  <TableHead
+                    key={field}
+                    scope="col"
+                    className={field === "lastActivity" ? "" : "numeric"}
+                    aria-sort={field !== sort ? "none" : ascending ? "ascending" : "descending"}
+                  >
+                    <button
+                      className="inline-flex items-center gap-1"
+                      onClick={() =>
+                        update({
+                          sort: field,
+                          order: field === sort && !ascending ? "asc" : "desc",
+                        })
+                      }
                     >
-                      <button
-                        className="inline-flex items-center gap-1"
-                        onClick={() =>
-                          update({
-                            sort: field,
-                            order: field === sort && !ascending ? "asc" : "desc",
-                          })
-                        }
+                      {label}
+                      <ArrowUpDown size={13} />
+                    </button>
+                  </TableHead>
+                ))}
+                <TableHead scope="col" className="numeric">
+                  Estimated cost
+                </TableHead>
+                <TableHead scope="col">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data.items.map((row) => {
+                return (
+                  <TableRow key={row.id}>
+                    <TableHead scope="row">
+                      <Link
+                        className="text-link mono"
+                        state={{ search: location.search, listKey: positionKey }}
+                        onClick={(event) => {
+                          listPosition.current = {
+                            key: positionKey,
+                            top: window.scrollY,
+                            left: event.currentTarget.closest(".table-scroll")?.scrollLeft ?? 0,
+                          };
+                        }}
+                        to={link(paths.session(row.id))}
                       >
-                        {label}
-                        <ArrowUpDown size={13} />
-                      </button>
-                    </th>
-                  ))}
-                  <th>
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.slice((page - 1) * size, page * size).map((row) => {
-                  const { session } = row;
-                  return (
-                    <tr key={session.id}>
-                      <th scope="row">
-                        <Link
-                          className="text-link mono"
-                          state={{ search: location.search }}
-                          to={link(paths.session(session.id))}
-                        >
-                          {session.externalId}
-                        </Link>
-                      </th>
-                      <td>
-                        <AgentBadge id={session.agentId} />
-                      </td>
-                      <td title={projectFor(session)?.directory}>
-                        {projectFor(session)?.name ?? "Unknown"}
-                      </td>
-                      <td className="mono">
-                        {row.models.map((model) => (
-                          <div key={model}>{model}</div>
-                        ))}
-                      </td>
-                      <td>
-                        <StatusBadge status={session.status} />
-                      </td>
-                      <td>{timestamp(row.lastActivity)}</td>
-                      <td className="numeric mono">{row.turns}</td>
-                      <td className="numeric mono">
-                        <Tokens metrics={row} />
-                      </td>
-                      <td className="numeric mono">
-                        <Cost metrics={row} />
-                      </td>
-                      <td>
-                        <DeleteSession session={session} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        {row.externalId}
+                      </Link>
+                    </TableHead>
+                    <TableCell>
+                      <AgentBadge id={row.agentId} />
+                    </TableCell>
+                    <TableCell title={row.project?.directory}>
+                      {row.project?.name ?? "Unknown"}
+                    </TableCell>
+                    <TableCell className="mono">
+                      {(row.models.length ? row.models : ["Unknown"]).map((model) => (
+                        <div key={model}>{model}</div>
+                      ))}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge status={row.status} />
+                    </TableCell>
+                    <TableCell>{activityTime(row.lastActivityAt)}</TableCell>
+                    <TableCell className="numeric mono">{row.turns}</TableCell>
+                    <TableCell className="numeric mono">
+                      {tokenCount(row.tokens)}
+                      {row.partial && <span className="partial"> Partial</span>}
+                    </TableCell>
+                    <TableCell className="numeric">
+                      <EstimatedCost cost={row.cost} />
+                      <div className="text-xs muted">
+                        <PricingCoverage cost={row.cost} />
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <DeleteSessionDialog session={row} />
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
           {pages > 1 && (
             <nav
               className="flex items-center justify-end gap-3 border-t p-4"
@@ -162,8 +198,6 @@ export default function Sessions() {
             </nav>
           )}
         </>
-      ) : (
-        <Empty title="No matching sessions" hint="Change your search or clear the filters." />
       )}
     </section>
   );

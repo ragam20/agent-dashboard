@@ -1,101 +1,75 @@
-import { useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { Link } from "react-router";
 import logo from "@/assets/monitor.svg";
 import { env } from "@/config/env";
+import { paths } from "@/config/paths";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import { IngestionStatus } from "@/features/ingestion/components/ingestion-status";
+import type { Ingestion } from "@/features/ingestion/hooks/use-ingestion";
+import { completeOnboarding } from "@/features/onboarding/api/complete-onboarding";
 import { Sources } from "@/features/settings/components/sources";
-import { defaultSources, startDemo, sourceStatus, visibleData, type Demo } from "@/lib/demo";
-import { createData } from "@/lib/dummy";
+import type { AgentSource, OnboardingConfiguration } from "@/types/onboarding";
 
-const stages = ["Agent discovery", "Historical import", "Dashboard"];
+const stages = ["Agent discovery", "Historical import", "Setup complete"];
 
-export default function Onboarding({ onComplete }: { onComplete: (demo: Demo) => void }) {
-  const [sources, setSources] = useState(defaultSources);
-  const [demo, setDemo] = useState<Demo | null>(null);
-  const [stage, setStage] = useState(0);
-  useEffect(() => {
-    if (stage !== 1) return;
-    const timer = window.setTimeout(() => setStage(2), 750);
-    return () => window.clearTimeout(timer);
-  }, [stage]);
-  const summary = demo && visibleData(createData(demo.anchor), demo);
-  const failures = sources.filter(
-    (source) => source.enabled && sourceStatus(source) !== "Detected",
-  ).length;
+export default function Onboarding({
+  sources,
+  saved,
+  ingestion,
+  onSaved,
+}: {
+  sources: AgentSource[];
+  saved: boolean;
+  ingestion: Ingestion;
+  onSaved: (configuration: OnboardingConfiguration) => void;
+}) {
+  const stage = !saved ? 0 : ingestion.isPending ? 1 : 2;
   return (
-    <main className="mx-auto grid min-h-svh max-w-2xl content-center gap-6">
+    <main className="mx-auto grid min-h-svh max-w-2xl content-center gap-6 px-4 py-8">
       <title>{env.VITE_APP_NAME + " | Setup"}</title>
       <div className="brand">
         <img alt="" src={logo} width={32} />
         {env.VITE_APP_NAME}
-        <span className="demo-badge ml-auto tracking-normal">
-          <span />
-          Demo data
-        </span>
       </div>
-      <div className="panel grid gap-6">
+      <div className="panel grid min-w-0 gap-6">
         <ol className="grid grid-cols-3 gap-2 text-xs font-medium">
-          {stages.map((name, i) => (
+          {stages.map((label, index) => (
             <li
-              key={name}
-              aria-current={stage === i ? "step" : undefined}
+              key={label}
+              aria-current={stage === index ? "step" : undefined}
               className={
-                i <= stage
-                  ? "border-t-2 border-primary pt-2 text-primary"
-                  : "border-t-2 pt-2 text-muted-foreground"
+                stage >= index ? "border-t-2 border-primary pt-2" : "border-t-2 pt-2 muted"
               }
             >
-              {name}
+              {label}
             </li>
           ))}
         </ol>
-        {stage === 0 ? (
-          <form
-            className="grid gap-5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setDemo(startDemo(sources));
-              setStage(1);
-            }}
-          >
+        {saved ? (
+          <>
+            <IngestionStatus sources={sources} ingestion={ingestion} onboarding />
+            {!ingestion.isPending && (
+              <Button
+                nativeButton={false}
+                className="justify-self-end"
+                render={<Link to={paths.overview} replace />}
+              >
+                Open overview
+                <ArrowRight />
+              </Button>
+            )}
+          </>
+        ) : (
+          <>
             <div>
               <h1>Choose your agents</h1>
               <p className="mt-1 muted">
-                Explore sample sessions in this browser. Disable both agents to start with an empty
-                dashboard.
+                Use the detected directories or enter custom paths on this machine. Enable the
+                sources you want to import.
               </p>
             </div>
-            <Sources sources={sources} onChange={setSources} />
-            <Button type="submit" className="justify-self-end" size="lg">
-              {sources.some((source) => sourceStatus(source) === "Detected")
-                ? "Import demo history"
-                : "Continue without data"}
-              <ArrowRight />
-            </Button>
-          </form>
-        ) : stage === 1 ? (
-          <div role="status" className="grid gap-4">
-            <h1>Importing demo history…</h1>
-            <Progress aria-label="Importing demo history" value={null} />
-          </div>
-        ) : (
-          <div className="grid gap-4">
-            <CheckCircle2 size={32} className="text-primary" />
-            <h1>Your dashboard is ready</h1>
-            <p>
-              {summary?.sessions.length} sessions and {summary?.events.length} events imported from
-              the demo dataset. {failures} source failures.
-            </p>
-            <p className="muted">
-              You can change sources in Settings. Sample rates for fictional models illustrate
-              estimated API costs.
-            </p>
-            <Button className="justify-self-end" onClick={() => onComplete(demo!)}>
-              Open overview
-              <ArrowRight />
-            </Button>
-          </div>
+            <Sources onboarding sources={sources} save={completeOnboarding} onSaved={onSaved} />
+          </>
         )}
       </div>
     </main>

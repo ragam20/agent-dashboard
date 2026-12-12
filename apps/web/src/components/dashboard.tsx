@@ -1,10 +1,17 @@
+import { Badge } from "@/components/ui/badge";
 import type { ReactNode } from "react";
 import { ChartNoAxesColumn, ChevronRight, SquareTerminal, type LucideIcon } from "lucide-react";
 import { Link } from "react-router";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import claude from "@/assets/claude-mark.svg";
-import { agents } from "@/lib/dummy";
-import { compact, count, money, percentage } from "@/lib/formatters";
-import { categories, keys, percent, type Metrics } from "@/lib/pricing";
+import { compact, tokenCount } from "@/lib/formatters";
 import type { Status } from "@/types/dashboard";
 
 export function Panel({
@@ -68,7 +75,7 @@ export function Empty({
   hint = "Try a different date range or agent profile.",
 }: {
   title?: string;
-  hint?: string;
+  hint?: ReactNode;
 }) {
   return (
     <div className="empty-state">
@@ -84,45 +91,34 @@ export function Empty({
 }
 export function AgentBadge({ id }: { id: string }) {
   return (
-    <span className={"agent-badge agent-" + id}>
+    <Badge variant="outline" className={"h-auto gap-1.5 border-transparent p-0 agent-" + id}>
       <span className="agent-mark">
-        {id === "claude" ? <img src={claude} alt="" width={14} /> : <SquareTerminal size={14} />}
+        {id === "claude-code" ? (
+          <img src={claude} alt="" width={14} />
+        ) : (
+          <SquareTerminal size={14} />
+        )}
       </span>
-      {agents.find((agent) => agent.id === id)?.name}
-    </span>
+      {id === "claude-code" ? "Claude Code" : id === "codex" ? "Codex" : id}
+    </Badge>
   );
 }
 export function StatusBadge({ status }: { status: Status }) {
   return (
-    <span className={"status-badge status-" + status.toLowerCase()}>
-      <span />
+    <Badge
+      variant="secondary"
+      className={
+        "status-badge h-auto gap-1.5 rounded-md px-[7px] py-0.5 " +
+        (status === "Running"
+          ? "bg-green-50 text-[var(--success)]"
+          : status === "Unknown"
+            ? "bg-yellow-50 text-[var(--warning)]"
+            : "text-[var(--on-surface)]")
+      }
+    >
+      <span aria-hidden />
       {status}
-    </span>
-  );
-}
-export function Cost({ metrics, savings = false }: { metrics: Metrics; savings?: boolean }) {
-  const value = savings ? metrics.savings : metrics.cost;
-  const partial = savings ? metrics.savingsPartial : metrics.partial;
-  return (
-    <>
-      {money(value)}{" "}
-      {value !== null && partial && (
-        <span
-          className="partial"
-          title={savings ? "Incomplete cache pricing" : percentage(metrics.coverage) + " priced"}
-        >
-          partial
-        </span>
-      )}
-    </>
-  );
-}
-export function Tokens({ metrics }: { metrics: Metrics }) {
-  return (
-    <>
-      {compact(metrics.tokens)}{" "}
-      {metrics.unknown.size > 0 && <span className="partial">partial</span>}
-    </>
+    </Badge>
   );
 }
 export function Facts({ items }: { items: [ReactNode, ReactNode][] }) {
@@ -137,7 +133,7 @@ export function Facts({ items }: { items: [ReactNode, ReactNode][] }) {
     </dl>
   );
 }
-export function Table({
+export function DashboardTable({
   title,
   headers,
   children,
@@ -147,30 +143,39 @@ export function Table({
   children: ReactNode;
 }) {
   return (
-    <div role="region" aria-label={title} tabIndex={0} className="table-scroll">
-      <table>
-        <caption className="sr-only">{title}</caption>
-        <thead>
-          <tr>
-            {headers.map((label) => (
-              <th key={label} scope="col" className={label.startsWith("#") ? "numeric" : ""}>
-                {label.replace(/^#/, "")}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
+    <Table
+      containerProps={{
+        role: "region",
+        "aria-label": title,
+        tabIndex: 0,
+        className: "table-scroll",
+      }}
+    >
+      <TableCaption className="sr-only mt-0">{title}</TableCaption>
+      <TableHeader>
+        <TableRow>
+          {headers.map((label) => (
+            <TableHead key={label} scope="col" className={label.startsWith("#") ? "numeric" : ""}>
+              {label.replace(/^#/, "")}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>{children}</TableBody>
+    </Table>
   );
 }
-export function Bars({ items }: { items: { name: string; value: number; to?: string }[] }) {
+export function Bars({
+  items,
+}: {
+  items: { id?: string; name: string; value: number | string; partial?: boolean; to?: string }[];
+}) {
   if (!items.length) return <Empty />;
-  const maximum = Math.max(...items.map((item) => item.value), 1);
+  const maximum = Math.max(...items.map((item) => Number(item.value)), 1);
   return (
     <ul className="bar-list">
       {items.map((item) => (
-        <li key={item.name}>
+        <li key={item.id ?? item.name}>
           <div className="bar-label">
             <span className="break-all">
               {item.to ? (
@@ -181,48 +186,16 @@ export function Bars({ items }: { items: { name: string; value: number; to?: str
                 item.name
               )}
             </span>
-            <span className="mono">{compact(item.value)}</span>
+            <span className="mono break-all">
+              {typeof item.value === "string" ? tokenCount(item.value) : compact(item.value)}
+              {item.partial && <span className="partial"> Partial</span>}
+            </span>
           </div>
           <div className="bar-track">
-            <span style={{ width: (item.value * 100) / maximum + "%" }} />
+            <span style={{ width: (Number(item.value) * 100) / maximum + "%" }} />
           </div>
         </li>
       ))}
     </ul>
-  );
-}
-export function Breakdown({ metrics }: { metrics: Metrics }) {
-  return (
-    <>
-      <div className="stacked-track" aria-hidden>
-        {keys.map((key) => (
-          <span
-            key={key}
-            className={"token-" + key}
-            style={{ width: (percent(metrics.counts[key], metrics.tokens) ?? 0) + "%" }}
-          />
-        ))}
-      </div>
-      <ul className="legend-list">
-        {keys.map((key) => (
-          <li key={key}>
-            <span className={"token-" + key} />
-            <strong>{categories[key]}</strong>
-            <span className="mono">
-              {metrics.unknown.has(key)
-                ? metrics.counts[key]
-                  ? count(metrics.counts[key]) + "+"
-                  : "N/A"
-                : count(metrics.counts[key])}
-            </span>
-            <small>
-              {metrics.unknown.size
-                ? "N/A"
-                : percentage(percent(metrics.counts[key], metrics.tokens))}
-            </small>
-          </li>
-        ))}
-      </ul>
-    </>
   );
 }

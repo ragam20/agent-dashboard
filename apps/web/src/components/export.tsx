@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
-import { useDashboard } from "@/hooks/use-dashboard";
+import { useLegacyDashboard } from "@/hooks/use-dashboard";
 import { downloadCsv, exportsByType, type ExportType } from "@/lib/csv";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 
 export function Export({ initial = "sessions" }: { initial?: ExportType }) {
-  const { scope, prices, period } = useDashboard();
+  const { scope, prices, period } = useLegacyDashboard();
   const [type, setType] = useState(initial);
   const [open, setOpen] = useState(false);
   return (
@@ -22,7 +22,7 @@ export function Export({ initial = "sessions" }: { initial?: ExportType }) {
         Export CSV
       </DialogTrigger>
       <DialogContent>
-        <DialogTitle>Export demo data</DialogTitle>
+        <DialogTitle>Export data</DialogTitle>
         <DialogDescription>
           Download every matching row across all pages, using the current filters.
         </DialogDescription>

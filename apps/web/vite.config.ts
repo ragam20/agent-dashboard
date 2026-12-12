@@ -10,5 +10,13 @@ export default defineConfig(({ mode }) => {
     base: env.VITE_BASE_PATH,
     plugins: [react(), tailwindcss()],
     resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+    server: {
+      proxy: {
+        "/api": {
+          target: process.env.AGENT_DASHBOARD_API_TARGET ?? "http://127.0.0.1:3000",
+          changeOrigin: false,
+        },
+      },
+    },
   };
 });
