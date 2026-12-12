@@ -12,6 +12,9 @@ export function IngestionSummary({
         items={[
           ["Sources checked", result.sources],
           ["Files checked", result.files],
+          ["New sessions", result.sessions],
+          ["New events", result.events],
+          ["Import failures", result.failures],
           ["Invalid records", result.diagnostics.INVALID_LINE ?? 0],
           ["Unsupported records", result.diagnostics.UNSUPPORTED_RECORD ?? 0],
         ]}
@@ -25,7 +28,7 @@ export function IngestionSummary({
             return (
               <div key={String(skipped)} className="mt-3">
                 <p className={skipped ? "text-[var(--warning)]" : "text-[var(--error)]"}>
-                  {skipped ? "Skipped records" : "Import errors"}
+                  {skipped ? "Import warnings" : "Import errors"}
                 </p>
                 <Facts items={items.map(({ label, count }) => [label, count])} />
               </div>

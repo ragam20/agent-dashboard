@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useIsMutating } from "@tanstack/react-query";
+import { SyncStatus } from "@/features/ingestion/components/sync-status";
 import { IngestionStatus } from "@/features/ingestion/components/ingestion-status";
 import { DatabaseBackup } from "lucide-react";
 import { Facts, Panel } from "@/components/dashboard";
@@ -10,7 +11,7 @@ import { Sources } from "@/features/settings/components/sources";
 import { useDashboard } from "@/hooks/use-dashboard";
 
 export default function Settings() {
-  const { configuration, ingestion } = useDashboard();
+  const { configuration, ingestion, sync } = useDashboard();
   const [dirty, setDirty] = useState(false);
   const saving = useIsMutating({ mutationKey: ["save-sources"] }) > 0;
   const enabled = configuration.sources.filter((row) => row.enabled);
@@ -34,7 +35,7 @@ export default function Settings() {
         </Panel>
         <Panel
           title="Session history"
-          description="Import available session history from all enabled agent sources."
+          description="The local server watches enabled directories even when your browser is closed."
         >
           <Facts
             items={[
@@ -42,14 +43,20 @@ export default function Settings() {
               ["Available sources", available],
             ]}
           />
-          <div className="mt-4 grid gap-3">
+          <SyncStatus />
+          <div className="grid gap-3 border-t pt-4">
             {dirty && !saving && (
-              <p className="muted text-sm">Save your source changes before importing.</p>
+              <p className="muted text-sm">Save your source changes before rescanning.</p>
+            )}
+            {sync.busy && !ingestion.isPending && (
+              <p role="status" className="text-sm text-primary">
+                Syncing history… You can rescan when it finishes.
+              </p>
             )}
             <IngestionStatus
               ingestion={ingestion}
               sources={configuration.sources}
-              disabled={saving || dirty}
+              disabled={saving || dirty || sync.busy}
             />
           </div>
         </Panel>

@@ -6,6 +6,7 @@ import { sessions } from "./sessions.ts";
 import { turns } from "./turns.ts";
 import { activityEvents } from "./activity-events.ts";
 import { tokenUsages } from "./token-usages.ts";
+import { usageConflicts } from "./usage-conflicts.ts";
 import { modelPricings } from "./model-pricings.ts";
 import { ingestionCheckpoints } from "./ingestion-checkpoints.ts";
 import { excludedSessions } from "./excluded-sessions.ts";
@@ -20,6 +21,7 @@ export {
   turns,
   activityEvents,
   tokenUsages,
+  usageConflicts,
   modelPricings,
   ingestionCheckpoints,
   excludedSessions,

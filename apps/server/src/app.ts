@@ -11,20 +11,21 @@ import { errorMiddleware } from "./middlewares/error.middleware.ts";
 import { notFoundMiddleware } from "./middlewares/not-found.middleware.ts";
 import { AgentRepository } from "./repositories/agent.repository.ts";
 import { HealthRepository } from "./repositories/health.repository.ts";
-import { IngestionRepository } from "./repositories/ingestion.repository.ts";
 import { OnboardingRepository } from "./repositories/onboarding.repository.ts";
 import { apiRoutes } from "./routes/index.ts";
 import { AgentService } from "./services/agent.service.ts";
 import { HealthService } from "./services/health.service.ts";
-import { IngestionService } from "./services/ingestion.service.ts";
+import { SyncService } from "./services/sync.service.ts";
 import { OnboardingService } from "./services/onboarding.service.ts";
 
-export function createApp(db: DashboardDatabase): Express {
+export function createApp(db: DashboardDatabase, sync = new SyncService(db)): Express {
   const health = new HealthController(new HealthService(new HealthRepository(db)));
   const agents = new AgentController(new AgentService(new AgentRepository(db)));
-  const onboarding = new OnboardingController(new OnboardingService(new OnboardingRepository(db)));
+  const onboarding = new OnboardingController(
+    new OnboardingService(new OnboardingRepository(db), sync.refresh),
+  );
 
-  const ingestion = new IngestionController(new IngestionService(new IngestionRepository(db)));
+  const ingestion = new IngestionController(sync);
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json());

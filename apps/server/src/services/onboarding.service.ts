@@ -45,7 +45,10 @@ function overlapsStorage(directory: string, storage: string): boolean {
 export class OnboardingService {
   private readonly repository: OnboardingRepository;
 
-  constructor(repository: OnboardingRepository) {
+  private readonly onSaved: () => void;
+
+  constructor(repository: OnboardingRepository, onSaved: () => void) {
+    this.onSaved = onSaved;
     this.repository = repository;
   }
 
@@ -54,6 +57,7 @@ export class OnboardingService {
     const defaults = automaticDirectories();
     return {
       completed: this.repository.isComplete(),
+      historyImportPending: this.repository.historyImportPending(),
       sources: agentIds.map((agentId) => {
         const automatic = defaults[agentId];
         const source = saved.find((row) => row.agentId === agentId);
@@ -111,6 +115,7 @@ export class OnboardingService {
     });
     if (issues.length) throw new ZodError(issues);
     if (!this.repository.saveSources(sources, completing)) throw new HttpException(409, conflict);
+    this.onSaved();
     return this.getConfiguration();
   }
 }

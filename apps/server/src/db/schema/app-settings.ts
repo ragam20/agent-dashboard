@@ -6,6 +6,9 @@ export const appSettings = sqliteTable(
   "app_settings",
   {
     id: integer("id").$type<1n>().primaryKey().notNull(),
+    historyImportPending: integer("history_import_pending", { mode: "boolean" })
+      .notNull()
+      .default(false),
     onboardingCompletedAt: timestamp("onboarding_completed_at"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

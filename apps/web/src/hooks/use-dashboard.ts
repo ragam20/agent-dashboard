@@ -3,6 +3,7 @@ import { useLocation, useSearchParams } from "react-router";
 import { paths } from "@/config/paths";
 import { periodFor } from "@/lib/dates";
 import { globalParams, filtered } from "@/lib/filters";
+import { useSyncStatus } from "@/features/ingestion/hooks/use-sync-status";
 import type { Ingestion } from "@/features/ingestion/hooks/use-ingestion";
 import type { Prices, Scope } from "@/types/dashboard";
 import type { OnboardingConfiguration } from "@/types/onboarding";
@@ -22,6 +23,7 @@ export function useDashboard() {
   return useContext(DashboardContext)!;
 }
 export function useDashboardState(context: WorkspaceState) {
+  const sync = useSyncStatus();
   const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
   const global = globalParams(params);
@@ -44,6 +46,11 @@ export function useDashboardState(context: WorkspaceState) {
   const local = pathname === paths.sessions || pathname === paths.analytics;
   return {
     ...context,
+    sync,
+    refresh: () => {
+      context.refresh();
+      void sync.refresh();
+    },
     params,
     global,
     period,

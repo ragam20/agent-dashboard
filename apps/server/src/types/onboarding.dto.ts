@@ -45,5 +45,6 @@ export interface SourceDto {
 
 export interface OnboardingDto {
   completed: boolean;
+  historyImportPending: boolean;
   sources: SourceDto[];
 }

@@ -1,3 +1,4 @@
+import type { Diagnostics } from "../../types/ingestion.ts";
 import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { agents } from "./agents.ts";
@@ -16,6 +17,10 @@ export const agentSources = sqliteTable(
     directoryKey: text("directory_key").notNull(),
     discoveryType: text("discovery_type", { enum: discoveryTypes }).notNull(),
     enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+    current: integer("current", { mode: "boolean" }).notNull().default(true),
+    importedSessions: integer("imported_sessions").notNull().default(0),
+    importedEvents: integer("imported_events").notNull().default(0),
+    diagnostics: text("diagnostics", { mode: "json" }).$type<Diagnostics>(),
     lastAttemptAt: timestamp("last_attempt_at"),
     lastSyncedAt: timestamp("last_synced_at"),
     lastErrorCode: errorCode("last_error_code"),

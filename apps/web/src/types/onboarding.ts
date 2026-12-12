@@ -16,5 +16,6 @@ export type SourceInput = Pick<AgentSource, "agentId" | "enabled"> &
 
 export type OnboardingConfiguration = {
   completed: boolean;
+  historyImportPending: boolean;
   sources: AgentSource[];
 };

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { AgentBadge } from "@/components/dashboard";
 import { Button } from "@/components/ui/button";
+import { syncKey } from "@/features/ingestion/api/get-sync-status";
 import { onboardingKey } from "@/features/onboarding/api/get-onboarding";
 import type { AgentSource, OnboardingConfiguration, SourceInput } from "@/types/onboarding";
 import type { ApiResponse } from "@/types/response";
@@ -40,6 +41,7 @@ export function Sources({
       onSaved(configuration);
       onDirtyChange?.(false);
       client.setQueryData(onboardingKey, configuration);
+      void client.resetQueries({ queryKey: syncKey });
       setDraft(null);
     },
     onError: (error) => {

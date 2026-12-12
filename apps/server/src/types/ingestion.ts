@@ -6,11 +6,14 @@ export type Usage = Pick<
   "inputTokens" | "outputTokens" | "cacheReadTokens" | "cacheWriteTokens" | "reasoningTokens"
 >;
 export interface ParsedRecord {
-  session: { externalSessionId: string; workingDirectory?: string };
+  session: { externalSessionId: string; workingDirectory?: string; parent?: string };
   turn?: { key: string; started: boolean; outcome?: Turn["outcome"] };
   activity: {
     type: ActivityEvent["eventType"];
-    occurredAt: number;
+    occurredAt: number | null;
+    toolCallId?: string;
+    relatedExternalSessionId?: string;
+    status?: ActivityEvent["status"];
     toolName?: string;
     model?: string;
     effort?: string;
@@ -21,17 +24,27 @@ export interface ParsedRecord {
   offset: bigint;
 }
 
-export interface ParseResult {
-  state: ParserState;
-  record: ParsedRecord;
+export type Row = Record<string, unknown>;
+export type Report = (code: Diagnostic) => void;
+export interface Reconciliation {
+  legacy?: { events: Map<string, number | null>; usages: Map<string, number | null> };
+  conflictingRequests?: Set<string>;
+  inheritedTurns?: { session: string; keys: Set<string> };
 }
-export type Adapter = (
-  row: Record<string, unknown>,
-  state: ParserState | null,
-  offset: bigint,
-) => ParseResult | undefined;
+export interface Parser extends Reconciliation {
+  cursor(): import("../services/ingestion/resume.ts").Cursor;
+  replay?: boolean;
+  state: ParserState | null;
+  deferred?: bigint;
+  parse(row: Row, offset: bigint): ParsedRecord[] | undefined;
+}
 
 export type Diagnostic =
+  | "USAGE_CONFLICT"
+  | "USAGE_INCOMPLETE"
+  | "RELATION_CONFLICT"
+  | "FORK_DEFERRED"
+  | "PROJECT_CHANGED"
   | "INVALID_LINE"
   | "UNSUPPORTED_RECORD"
   | "OUTSIDE_SOURCE"

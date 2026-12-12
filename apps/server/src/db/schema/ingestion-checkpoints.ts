@@ -1,6 +1,8 @@
+import { resumeSchema, type Resume } from "../../services/ingestion/resume.ts";
 import { sql } from "drizzle-orm";
 import { check, customType, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
+import type { Diagnostics } from "../../types/ingestion.ts";
 import { agentSources } from "./agent-sources.ts";
 import {
   counter,
@@ -43,10 +45,10 @@ const state = z.discriminatedUnion("agentId", [
   }),
 ]);
 
-const parserState = customType<{ data: z.infer<typeof state>; driverData: string }>({
+const parserState = customType<{ data: z.infer<typeof state> | null; driverData: string }>({
   dataType: () => "text",
   toDriver: (value) => JSON.stringify(state.parse(value)),
-  fromDriver: (value) => state.parse(JSON.parse(value)),
+  fromDriver: (value) => state.safeParse(JSON.parse(value)).data ?? null,
 });
 
 export const ingestionCheckpoints = sqliteTable(
@@ -67,7 +69,19 @@ export const ingestionCheckpoints = sqliteTable(
       .default(sql`0`),
     fileSize: counter("file_size").notNull(),
     lastModifiedAt: timestamp("last_modified_at"),
+    resume: customType<{ data: Resume | null; driverData: string }>({
+      dataType: () => "text",
+      toDriver: (value) => JSON.stringify(resumeSchema.parse(value)),
+      fromDriver: (value) => {
+        try {
+          return resumeSchema.safeParse(JSON.parse(value)).data ?? null;
+        } catch {
+          return null;
+        }
+      },
+    })("resume"),
     parserState: parserState("parser_state"),
+    diagnostics: text("diagnostics", { mode: "json" }).$type<Diagnostics>(),
     parserVersion: counter("parser_version").notNull(),
     skippedCount: counter("skipped_count")
       .notNull()

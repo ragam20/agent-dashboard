@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, useRef, useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { env } from "@/config/env";
@@ -62,6 +62,17 @@ function Workspace() {
     queryKey: onboardingKey,
     queryFn: getOnboarding,
   });
+  const initialConfiguration = useRef(true);
+  useEffect(() => {
+    if (!data || !initialConfiguration.current) return;
+    initialConfiguration.current = false;
+    if (
+      data.completed &&
+      data.historyImportPending &&
+      data.sources.some((source) => source.enabled)
+    )
+      ingestion.run();
+  }, [data, ingestion]);
   const refresh = () => void refetch();
   if (!data) {
     return isError ? (

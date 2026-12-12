@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useParams } from "react-router";
 import {
   Activity,
+  CalendarDays,
   ChartNoAxesColumn,
   ChevronRight,
   Folder,
@@ -17,6 +18,17 @@ import { paths } from "@/config/paths";
 import { dateKey, presets } from "@/lib/dates";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Calendar } from "@/components/ui/calendar";
+import { parseISO } from "date-fns";
+import type { DateRange } from "react-day-picker";
 
 const pages = [
   [
@@ -46,26 +58,41 @@ function Dates() {
   const { period, params, update } = useDashboard();
   const selected = params.get("range") ?? "last7";
   const [custom, setCustom] = useState(selected === "custom");
-  const [error, setError] = useState("");
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [draftRange, setDraftRange] = useState<DateRange | undefined>(() =>
+    period
+      ? {
+          from: parseISO(dateKey(period.start)),
+          to: parseISO(dateKey(period.end - 1)),
+        }
+      : undefined,
+  );
   return (
     <div className="date-controls">
       <div className="date-picker">
-        <select
-          aria-label="Date range"
-          className="w-40"
+        <Select
+          items={presets}
           value={custom ? "custom" : selected}
-          onChange={(e) => {
-            const range = e.target.value;
+          onValueChange={(range) => {
+            if (range === "custom") {
+              setCustom(true);
+              return;
+            }
             setCustom(range === "custom");
-            if (range !== "custom") update({ range, from: null, to: null });
+            update({ range: range ?? "last7", from: null, to: null });
           }}
         >
-          {Object.entries(presets).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger aria-label="Date range" className="w-40 min-w-0">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="start">
+            {Object.entries(presets).map(([key, label]) => (
+              <SelectItem key={key} value={key}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {!custom && period && (
           <span className="range-caption mono">
             {dateKey(period.start)}
@@ -76,46 +103,47 @@ function Dates() {
         )}
       </div>
       {custom && (
-        <form
-          className="custom-range"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const fields = new FormData(e.currentTarget);
-            const from = String(fields.get("from")),
-              to = String(fields.get("to"));
-            if (from > to) {
-              setError("Choose an end date on or after the start.");
-              return;
-            }
-            setError("");
-            update({ range: "custom", from, to });
-          }}
-        >
-          <label className="field">
-            From
-            <input
-              type="date"
-              name="from"
-              defaultValue={period ? dateKey(period.start) : ""}
-              required
+        <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+          <PopoverTrigger
+            render={<Button variant="outline" className="min-w-0 max-w-full" />}
+            aria-label="Choose custom date range"
+          >
+            <CalendarDays />
+            <span className="truncate">
+              {draftRange?.from
+                ? `${dateKey(+draftRange.from)}${draftRange.to ? ` – ${dateKey(+draftRange.to)}` : " – Choose end date"}`
+                : "Choose dates"}
+            </span>
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            className="max-h-[min(90dvh,var(--available-height))] w-auto max-w-[calc(100vw-1rem)] gap-2 overflow-auto p-2"
+          >
+            <Calendar
+              mode="range"
+              numberOfMonths={1}
+              selected={draftRange}
+              onSelect={setDraftRange}
+              defaultMonth={draftRange?.from}
             />
-          </label>
-          <label className="field">
-            Through
-            <input
-              type="date"
-              name="to"
-              defaultValue={period ? dateKey(period.end - 1) : ""}
-              required
-            />
-          </label>
-          <Button type="submit">Apply</Button>
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-        </form>
+            <p className="text-xs text-muted-foreground">Select a start and end date.</p>
+            <Button
+              className="self-end"
+              disabled={!draftRange?.from || !draftRange.to}
+              onClick={() => {
+                if (!draftRange?.from || !draftRange.to) return;
+                update({
+                  range: "custom",
+                  from: dateKey(+draftRange.from),
+                  to: dateKey(+draftRange.to),
+                });
+                setCalendarOpen(false);
+              }}
+            >
+              Apply
+            </Button>
+          </PopoverContent>
+        </Popover>
       )}
     </div>
   );
@@ -124,8 +152,12 @@ function Dates() {
 export function Shell() {
   const { pathname } = useLocation();
   const { id } = useParams();
-  const { configuration, ingestion, params, link, update, refresh, refreshing, refreshFailed } =
+  const { configuration, ingestion, sync, params, link, update, refresh, refreshing, refreshFailed } =
     useDashboard();
+  const agentOptions = [
+    { value: "all", label: "All agents" },
+    ...configuration.sources.map((agent) => ({ value: agent.agentId, label: agent.name })),
+  ];
   const page = pages.find(([path]) => path === pathname || (id && path === paths.sessions));
   const name = page?.[1] ?? "Page not found";
   useEffect(() => {
@@ -145,18 +177,22 @@ export function Shell() {
         </Link>
         <div className="profile-control grid gap-1">
           <label htmlFor="profile">Agent profile</label>
-          <select
-            id="profile"
-            value={params.get("agent") ?? ""}
-            onChange={(event) => update({ agent: event.target.value })}
+          <Select
+            items={agentOptions}
+            value={params.get("agent") || "all"}
+            onValueChange={(agent) => update({ agent: agent === "all" ? null : agent })}
           >
-            <option value="">All agents</option>
-            {configuration.sources.map((agent) => (
-              <option key={agent.agentId} value={agent.agentId}>
-                {agent.name}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger id="profile" aria-label="Agent profile" className="w-full min-w-0">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="start">
+              {agentOptions.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <nav aria-label="Main navigation" className="main-nav">
           {pages.map(([path, title, Icon]) => (
@@ -176,7 +212,7 @@ export function Shell() {
           </span>
           <div>
             <strong>Session history</strong>
-            <span aria-live="polite">{ingestion.status}</span>
+            <span aria-live="polite">{ingestion.isPending ? ingestion.status : sync.status}</span>
           </div>
         </Link>
       </aside>

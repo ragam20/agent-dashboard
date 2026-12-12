@@ -2,143 +2,238 @@ import { realpath } from "node:fs/promises";
 import { HttpException } from "../exceptions/http.exception.ts";
 import type { AgentSource } from "../db/index.ts";
 import type { IngestionRepository } from "../repositories/ingestion.repository.ts";
-import type {
-  Adapter,
-  Diagnostic,
-  Diagnostics,
-  ParsedRecord,
-  ParserState,
-} from "../types/ingestion.ts";
-import { adapters, object } from "./ingestion/adapters.ts";
-import { discover, lines, openSourceFile } from "./ingestion/files.ts";
+import type { Diagnostic, Diagnostics, ParsedRecord, Report } from "../types/ingestion.ts";
+import { adapters, type SourceIndex } from "./ingestion/adapters.ts";
+import { CodexIndex } from "./ingestion/codex.ts";
+import { LegacyFacts } from "./ingestion/legacy-facts.ts";
+import { discover } from "./ingestion/files.ts";
+import { identity, inspect, scan, version, type Input } from "./ingestion/input.ts";
+import { marker, project } from "./ingestion/resume.ts";
 
-const version = 1n;
+const failures = new Set<Diagnostic>([
+  "OUTSIDE_SOURCE",
+  "SOURCE_UNAVAILABLE",
+  "FILE_UNAVAILABLE",
+  "WRITE_FAILED",
+  "UNSUPPORTED_AGENT",
+  "SOURCE_CHANGED",
+]);
 
 export class IngestionService {
-  private readonly repository: IngestionRepository;
-  private running = false;
-
+  readonly repository: IngestionRepository;
+  syncing?: string;
   constructor(repository: IngestionRepository) {
     this.repository = repository;
   }
 
-  async run() {
-    if (this.running) throw new HttpException(409, "Import already running");
-    this.running = true;
+  async run(only?: Set<string>) {
     const diagnostics: Diagnostics = {};
-    let files = 0;
+    const totals = { files: 0, sessions: 0, events: 0, failures: 0 };
     try {
-      const sources = this.repository.activeSources();
+      const sources = this.repository
+        .activeSources()
+        .filter((source) => !only || only.has(source.id));
       for (const source of sources) {
+        this.syncing = source.id;
         let failure: Diagnostic | null = null;
-        const report = (code: Diagnostic) => {
+        const local: Diagnostics = {};
+        const report: Report = (code) => {
           diagnostics[code] = (diagnostics[code] ?? 0) + 1;
-          if (code !== "INVALID_LINE" && code !== "UNSUPPORTED_RECORD") failure = code;
-        };
-        const adapter = adapters.get(source.agentId);
-        const root = await realpath(source.directory).catch(() => null);
-        if (!adapter) report("UNSUPPORTED_AGENT");
-        else if (!root) report("SOURCE_UNAVAILABLE");
-        else if (root !== source.directoryKey) report("OUTSIDE_SOURCE");
-        else {
-          for await (const path of discover(root, report)) {
-            try {
-              const saved = await this.readFile(source, path, adapter, report);
-              if (saved === null) continue;
-              if (!saved) {
-                report("SOURCE_CHANGED");
-                break;
-              }
-              files++;
-            } catch {
-              report("FILE_UNAVAILABLE");
-            }
+          if (failures.has(code)) {
+            local[code] = (local[code] ?? 0) + 1;
+            failure = code;
+            totals.failures++;
           }
+        };
+        try {
+          await this.processSource(source, report, totals);
+        } catch {
+          report("WRITE_FAILED");
         }
-        this.repository.finish(source, failure);
+        try {
+          this.repository.finish(source, failure, local);
+        } catch {
+          report("WRITE_FAILED");
+        }
       }
-      return { sources: sources.length, files, diagnostics };
+      if (sources.length && totals.failures === 0) this.repository.completeImport(sources);
+      return { sources: sources.length, ...totals, diagnostics };
     } catch {
       throw new HttpException(500, "IMPORT_FAILED");
     } finally {
-      this.running = false;
+      this.syncing = undefined;
+    }
+  }
+
+  private async processSource(
+    source: AgentSource,
+    report: Report,
+    totals: { files: number; sessions: number; events: number },
+  ) {
+    const Adapter = adapters.get(source.agentId);
+    if (!Adapter) return report("UNSUPPORTED_AGENT");
+    const root = await realpath(source.directory).catch(() => null);
+    if (!root) return report("SOURCE_UNAVAILABLE");
+    if (root !== source.directoryKey) return report("OUTSIDE_SOURCE");
+    const inputs: Input[] = [];
+    for await (const path of discover(root, report)) {
+      try {
+        inputs.push(await inspect(source, path, this.repository.checkpoint(source.id, path)));
+      } catch {
+        report("FILE_UNAVAILABLE");
+      }
+    }
+    const changed = inputs.some((input) => !input.unchanged);
+    if (
+      !changed &&
+      !source.lastErrorCode &&
+      source.lastSyncedAt !== null &&
+      source.agentId !== "codex"
+    ) {
+      totals.files += inputs.length;
+      return;
+    }
+    const index = new Adapter();
+    if (index instanceof CodexIndex) {
+      for (const { id, parent, turn } of this.repository.codexAncestry()) {
+        const thread = index.link(id, parent ?? undefined);
+        if (turn) thread.turns.add(turn);
+      }
+    }
+    for (const input of inputs) {
+      for (const value of input.observations) index.observe(input.path, value);
+    }
+    // Resolve dependencies before advancing the file that triggered reconciliation.
+    inputs.sort((a, b) => Number(b.unchanged) - Number(a.unchanged));
+    const legacy = changed && this.repository.hasLegacyFacts(source.agentId);
+    for (const input of inputs) {
+      try {
+        const result = await this.readFile(source, input, index, report, legacy, changed);
+        if (result === null) continue;
+        if (!result) return report("SOURCE_CHANGED");
+        totals.files++;
+        totals.sessions += result.sessions;
+        totals.events += result.events;
+      } catch {
+        report("FILE_UNAVAILABLE");
+      }
     }
   }
 
   private async readFile(
     source: AgentSource,
-    path: string,
-    adapter: Adapter,
-    report: (code: Diagnostic) => void,
+    input: Input,
+    index: SourceIndex,
+    report: Report,
+    reconcileLegacy: boolean,
+    changed: boolean,
   ) {
-    const { file, info } = await openSourceFile(path, source.directoryKey);
-    await using handle = file;
-    const previous = this.repository.checkpoint(source.id, path);
-    const identity = info.dev + ":" + info.ino;
-    const resume =
-      previous &&
-      previous.fileIdentity === identity &&
-      previous.parserVersion === version &&
-      previous.fileSize <= info.size &&
-      (previous.fileSize !== info.size || previous.lastModifiedAt === Number(info.mtimeMs));
-    let offset = resume ? previous.byteOffset : 0n;
-    if (resume && offset === info.size) return true;
-    let state: ParserState | null = resume ? previous.parserState : null;
-    let invalid = resume ? previous.invalidCount : 0n;
-    let skipped = resume ? previous.skippedCount : 0n;
+    const { info, previous, path } = input;
+    let resume = input.resume ? previous?.resume : null;
+    const diagnostics: Diagnostics = {};
+    const recordDiagnostic: Report = (code) => {
+      diagnostics[code] = (diagnostics[code] ?? 0) + 1;
+      report(code);
+    };
+    if (
+      input.unchanged &&
+      source.agentId === "claude-code" &&
+      previous!.resume!.prefix === input.observations.length
+    )
+      return { sessions: 0, events: 0 };
+    let parser = index.parser(
+      path,
+      recordDiagnostic,
+      resume ? previous?.parserState : null,
+      resume?.cursor,
+    );
+    if (parser.replay) {
+      resume = null;
+      parser = index.parser(path, () => {});
+    } else if (
+      input.unchanged &&
+      !(changed && previous!.resume!.prefix < input.observations.length)
+    ) {
+      return { sessions: 0, events: 0 };
+    }
+    const from = resume ? previous!.byteOffset : 0n;
+    if (resume) {
+      for (const [code, count] of Object.entries(previous?.diagnostics ?? {})) {
+        const key = code as Diagnostic;
+        if (key !== "USAGE_INCOMPLETE" && key !== "FORK_DEFERRED" && key !== "RELATION_CONFLICT")
+          diagnostics[key] = (diagnostics[key] ?? 0) + count;
+      }
+    }
     const batch: ParsedRecord[] = [];
-    const decoder = new TextDecoder("utf-8", { fatal: true });
-    let pending = 0;
-    const flush = (done: boolean) => {
-      const now = Date.now();
-      try {
-        const saved = this.repository.commit(source, batch, {
+    const legacy = reconcileLegacy && !from ? new LegacyFacts() : undefined;
+    let start = resume?.start ?? "0";
+    let boundary = resume?.boundary ?? "";
+    let anchor = resume?.anchor ?? null;
+    let state = parser.state;
+    let prefix = resume?.prefix ?? 0;
+    const end = await scan(
+      source.directoryKey,
+      input,
+      from,
+      (row, offset) => {
+        const records = parser.parse(row, offset);
+        if (parser.deferred === undefined) {
+          if (project(source.agentId, row)) prefix++;
+          start = String(offset);
+          boundary = marker(row);
+          state = parser.state;
+          if (state && !anchor) anchor = { offset: start, marker: boundary };
+        }
+        if (!records) recordDiagnostic("UNSUPPORTED_RECORD");
+        else {
+          legacy?.observe(source.agentId, row, offset, records, parser);
+          for (const record of records) batch.push(record);
+        }
+      },
+      () => {
+        if (parser.deferred === undefined) boundary = "";
+        recordDiagnostic("INVALID_LINE");
+      },
+    );
+    const deferred = parser.deferred;
+    const observations = input.observations;
+    if (deferred === undefined) prefix = observations.length;
+    const now = Date.now();
+    try {
+      return this.repository.commit(
+        source,
+        batch,
+        {
           agentSourceId: source.id,
           filePath: path,
           filePathKey: path,
-          fileIdentity: identity,
+          fileIdentity: identity(info),
           generation: (previous?.generation ?? 0n) + (previous && !resume ? 1n : 0n),
-          byteOffset: offset,
+          byteOffset: deferred ?? end,
           fileSize: info.size,
           lastModifiedAt: Number(info.mtimeMs),
           parserVersion: version,
           parserState: state,
-          invalidCount: invalid,
-          skippedCount: skipped,
+          resume: {
+            modified: String(info.mtimeNs),
+            start,
+            boundary,
+            anchor,
+            observations,
+            prefix,
+            cursor: parser.cursor(),
+          },
           lastAttemptAt: now,
-          lastSyncedAt: done ? now : undefined,
-          lastErrorCode: invalid ? "INVALID_LINE" : skipped ? "UNSUPPORTED_RECORD" : null,
-        });
-        batch.length = 0;
-        pending = 0;
-        return saved;
-      } catch {
-        report("WRITE_FAILED");
-        return null;
-      }
-    };
-    for await (const line of lines(handle, offset, info.size)) {
-      try {
-        if (!line.bytes) throw new Error("INVALID_LINE");
-        const row = object(JSON.parse(decoder.decode(line.bytes)));
-        const parsed = adapter(row, state, line.offset);
-        if (parsed) {
-          batch.push(parsed.record);
-          state = parsed.state;
-        } else {
-          skipped++;
-          report("UNSUPPORTED_RECORD");
-        }
-      } catch {
-        invalid++;
-        report("INVALID_LINE");
-      }
-      offset = line.next;
-      if (++pending === 200) {
-        const saved = flush(false);
-        if (saved !== true) return saved;
-      }
+          lastSyncedAt: now,
+          diagnostics,
+        },
+        previous,
+        recordDiagnostic,
+        { ...parser, legacy },
+      );
+    } catch {
+      report("WRITE_FAILED");
+      return null;
     }
-    return flush(true);
   }
 }

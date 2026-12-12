@@ -1,3 +1,4 @@
+import { SyncService } from "./services/sync.service.ts";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { createApp } from "./app.ts";
@@ -8,11 +9,14 @@ import { acquireInstanceLock, InstanceLockError } from "./db/instance-lock.ts";
 async function startServer() {
   await using lock = await acquireInstanceLock();
   try {
-    const app = createApp(initializeDatabase());
+    const db = initializeDatabase();
+    await using sync = new SyncService(db);
+    const app = createApp(db, sync);
     await using server = createServer(app);
     server.listen(env.PORT, env.HOST);
     await once(server, "listening");
 
+    sync.start();
     const host = env.HOST === "::1" ? "[::1]" : env.HOST;
     console.log(`Agent dashboard listening on http://${host}:${env.PORT}`);
 

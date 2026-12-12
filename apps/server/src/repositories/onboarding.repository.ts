@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { agentSources, appSettings, type DashboardDatabase } from "../db/index.ts";
 
 type SourceWrite = Pick<
@@ -18,8 +18,15 @@ export class OnboardingRepository {
     return settings?.onboardingCompletedAt != null;
   }
 
+  historyImportPending() {
+    return (
+      this.db.select().from(appSettings).where(eq(appSettings.id, 1n)).get()
+        ?.historyImportPending ?? false
+    );
+  }
+
   findSources() {
-    return this.db.select().from(agentSources).all();
+    return this.db.select().from(agentSources).where(eq(agentSources.current, true)).all();
   }
 
   saveSources(sources: SourceWrite[], completing: boolean): boolean {
@@ -30,18 +37,23 @@ export class OnboardingRepository {
       for (const source of sources) {
         const condition = eq(agentSources.agentId, source.agentId);
         const existing = tx
-          .select({ id: agentSources.id })
+          .select()
           .from(agentSources)
-          .where(condition)
+          .where(and(condition, eq(agentSources.current, true)))
           .get();
-        if (existing) {
+        if (existing && existing.directoryKey !== source.directoryKey) {
           tx.update(agentSources)
-            .set({ ...source, updatedAt: now })
+            .set({ enabled: false, current: false, updatedAt: now })
             .where(eq(agentSources.id, existing.id))
             .run();
-        } else {
-          tx.insert(agentSources).values(source).run();
         }
+        tx.insert(agentSources)
+          .values(source)
+          .onConflictDoUpdate({
+            target: [agentSources.agentId, agentSources.directoryKey],
+            set: { ...source, current: true, updatedAt: now },
+          })
+          .run();
       }
 
       if (completing) {

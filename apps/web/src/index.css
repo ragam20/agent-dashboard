@@ -275,10 +275,6 @@
     color: var(--on-surface);
     font-size: 12px;
   }
-  .profile-control select {
-    background: var(--surface);
-    font-size: 13px;
-  }
   .main-nav {
     display: grid;
     gap: var(--space-1);
@@ -424,28 +420,16 @@
   }
   .date-picker {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
+    min-width: 0;
   }
   .range-caption {
     color: var(--subtle);
     white-space: nowrap;
     font-size: 12px;
   }
-  .custom-range {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-    align-items: end;
-    gap: var(--space-2);
-    max-width: 100%;
-  }
-  .custom-range .form-error {
-    grid-column: 1 / -1;
-  }
-  .custom-range input {
-    min-width: 0;
-  }
-
   .stat-grid,
   .overview-grid,
   .two-columns {
@@ -544,8 +528,7 @@
       justify-items: start;
       max-width: 100%;
     }
-    .date-controls:has(.custom-range),
-    .custom-range {
+    .date-controls:has(button[aria-label="Choose custom date range"]) {
       width: 100%;
     }
     .stat-grid,
@@ -567,13 +550,6 @@
   @media (max-width: 380px) {
     .nav-item svg {
       display: none;
-    }
-    .custom-range {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .custom-range > button {
-      grid-column: 1 / -1;
-      justify-self: start;
     }
     .topbar button span {
       display: none;

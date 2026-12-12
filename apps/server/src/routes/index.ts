@@ -18,5 +18,7 @@ export function apiRoutes(
   router.use("/agents", agentRoutes(agents));
   router.use(onboardingRoutes(onboarding));
   router.post("/ingestion", ingestion.run);
+  router.get("/sync/status", ingestion.status);
+  router.post("/sync/rescan", ingestion.run);
   return router;
 }

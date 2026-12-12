@@ -56,7 +56,7 @@ export function Filters({ search = false }: { search?: boolean }) {
             <Popover>
               <PopoverTrigger
                 aria-label={title + " filter"}
-                className="flex h-9 min-w-0 items-center justify-between rounded-lg border bg-card px-2.5 font-normal"
+                className="flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-lg border bg-card px-2.5 text-left font-normal outline-none transition-colors hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 aria-expanded:bg-muted/50"
               >
                 <span className="truncate">
                   {selected.length > 1 ? selected.length + " selected" : (selected[0] ?? "All")}
@@ -65,12 +65,12 @@ export function Filters({ search = false }: { search?: boolean }) {
               </PopoverTrigger>
               <PopoverContent
                 align="start"
-                className="grid h-auto max-h-64 w-auto min-w-44 max-w-[90vw] gap-1 overflow-auto border bg-card p-2 ring-0"
+                className="grid h-auto max-h-[min(16rem,var(--available-height))] w-max min-w-44 max-w-[calc(100vw-1rem)] gap-1 overflow-x-hidden overflow-y-auto border bg-card p-2 ring-0"
               >
                 {values.map((value) => (
                   <label
                     key={value}
-                    className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-muted"
+                    className="flex min-w-0 cursor-pointer items-start gap-2 rounded px-2 py-1 text-left hover:bg-muted"
                   >
                     <input
                       type="checkbox"
@@ -83,7 +83,9 @@ export function Filters({ search = false }: { search?: boolean }) {
                         })
                       }
                     />
-                    {value === "unknown" ? "Unknown" : value}
+                    <span className="min-w-0 break-words">
+                      {value === "unknown" ? "Unknown" : value}
+                    </span>
                   </label>
                 ))}
                 {!values.length && <p>No options available</p>}
