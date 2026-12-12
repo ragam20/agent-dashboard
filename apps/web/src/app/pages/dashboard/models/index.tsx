@@ -123,8 +123,12 @@ export default function Models() {
         </DashboardTable>
       ) : (
         <Empty
-          title="No models for this profile"
-          hint="Models will appear here when session history is imported."
+          title="Model data isn’t available yet"
+          hint={
+            <Link className="text-link" to={link(paths.settings)}>
+              Manage imports in Settings
+            </Link>
+          }
         />
       )}
     </Panel>

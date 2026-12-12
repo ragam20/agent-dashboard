@@ -124,7 +124,7 @@ function Dates() {
 export function Shell() {
   const { pathname } = useLocation();
   const { id } = useParams();
-  const { configuration, params, link, update, refresh, refreshing, refreshFailed } =
+  const { configuration, ingestion, params, link, update, refresh, refreshing, refreshFailed } =
     useDashboard();
   const page = pages.find(([path]) => path === pathname || (id && path === paths.sessions));
   const name = page?.[1] ?? "Page not found";
@@ -170,15 +170,15 @@ export function Shell() {
             </NavLink>
           ))}
         </nav>
-        <div className="sidebar-footer">
+        <Link className="sidebar-footer" to={link(paths.settings)}>
           <span className="sync-symbol">
             <Activity size={16} />
           </span>
           <div>
             <strong>Session history</strong>
-            <span>No imports yet</span>
+            <span aria-live="polite">{ingestion.status}</span>
           </div>
-        </div>
+        </Link>
       </aside>
       <div className="workspace">
         <header className="topbar">

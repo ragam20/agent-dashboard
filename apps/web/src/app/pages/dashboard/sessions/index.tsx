@@ -29,6 +29,20 @@ const size = 10;
 export default function Sessions() {
   const { params, source, scope, prices, update, link } = useDashboard();
   const location = useLocation();
+  if (!source.sessions.length) {
+    return (
+      <section className="panel">
+        <Empty
+          title="Session data isn’t available yet"
+          hint={
+            <Link className="text-link" to={link(paths.settings)}>
+              Manage imports in Settings
+            </Link>
+          }
+        />
+      </section>
+    );
+  }
   const key = params.get("sort") ?? "lastActivity";
   const sort = (Object.hasOwn(sortable, key) ? key : "lastActivity") as keyof typeof sortable;
   const ascending = params.get("order") === "asc";
@@ -172,14 +186,7 @@ export default function Sessions() {
           )}
         </>
       ) : (
-        <Empty
-          title={source.sessions.length ? "No matching sessions" : "No imported sessions"}
-          hint={
-            source.sessions.length
-              ? "Change your search or clear the filters."
-              : "Historical import is not available yet."
-          }
-        />
+        <Empty title="No matching sessions" hint="Change your search or clear the filters." />
       )}
     </section>
   );

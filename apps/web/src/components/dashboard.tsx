@@ -76,7 +76,7 @@ export function Empty({
   hint = "Try a different date range or agent profile.",
 }: {
   title?: string;
-  hint?: string;
+  hint?: ReactNode;
 }) {
   return (
     <div className="empty-state">

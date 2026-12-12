@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { env } from "@/config/env";
 import { paths } from "@/config/paths";
 import { getOnboarding, onboardingKey } from "@/features/onboarding/api/get-onboarding";
+import { useIngestion } from "@/features/ingestion/hooks/use-ingestion";
 import type { Scope, Prices } from "@/types/dashboard";
 import { DashboardContext, useDashboardState, type WorkspaceState } from "@/hooks/use-dashboard";
 import { Shell } from "@/components/layout/shell";
@@ -55,6 +56,7 @@ function Dashboard(props: WorkspaceState) {
 
 function Workspace() {
   const location = useLocation();
+  const ingestion = useIngestion();
   const [completedOn, setCompletedOn] = useState<string>();
   const { data, isError, isFetching, refetch, dataUpdatedAt } = useQuery({
     queryKey: onboardingKey,
@@ -73,7 +75,11 @@ function Workspace() {
       <Onboarding
         sources={data.sources}
         saved={data.completed}
-        onSaved={() => setCompletedOn(location.key)}
+        ingestion={ingestion}
+        onSaved={(configuration) => {
+          setCompletedOn(location.key);
+          if (configuration.sources.some((source) => source.enabled)) ingestion.run();
+        }}
       />
     );
   }
@@ -83,6 +89,7 @@ function Workspace() {
       source={emptyScope}
       prices={emptyPrices}
       configuration={data}
+      ingestion={ingestion}
       now={dataUpdatedAt}
       refreshing={isFetching}
       refreshFailed={isError}

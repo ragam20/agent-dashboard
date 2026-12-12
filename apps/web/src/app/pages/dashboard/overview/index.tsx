@@ -22,6 +22,16 @@ import { paths } from "@/config/paths";
 
 export default function Overview() {
   const { configuration, source, scope, global, period, prices, link } = useDashboard();
+  if (!source.sessions.length) {
+    return (
+      <Panel title="Dashboard data isn’t available yet">
+        <p className="muted mb-3">
+          You can import history now. Dashboard totals will appear when session data is connected.
+        </p>
+        <More to={link(paths.settings)}>Manage imports in Settings</More>
+      </Panel>
+    );
+  }
   const totals = activityMetrics(scope, prices);
   const prior = period ? activityMetrics(filtered(source, global, previous(period)), prices) : null;
   const running = source.sessions.filter(
@@ -60,15 +70,6 @@ export default function Overview() {
   }));
   return (
     <>
-      {!source.sessions.length && (
-        <Panel
-          title="No imported sessions"
-          action={<More to={link(paths.settings)}>Manage sources</More>}
-        >
-          You can manage your source directories in Settings. Historical import is not available
-          yet.
-        </Panel>
-      )}
       <div className="stat-grid">
         <Stat
           label="Total tokens"

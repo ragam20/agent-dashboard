@@ -17,22 +17,28 @@ const statusLabels = {
 export function Sources({
   sources,
   save,
-  submitLabel,
+  onboarding = false,
+  disabled = false,
+  onDirtyChange,
   onSaved,
 }: {
   sources: AgentSource[];
   save: (sources: SourceInput[]) => Promise<OnboardingConfiguration>;
-  submitLabel: string;
-  onSaved?: () => void;
+  onboarding?: boolean;
+  disabled?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
+  onSaved: (configuration: OnboardingConfiguration) => void;
 }) {
   const formId = useId();
   const client = useQueryClient();
   const [draft, setDraft] = useState<AgentSource[] | null>(null);
   const mutation = useMutation({
+    mutationKey: ["save-sources"],
     mutationFn: save,
     onSuccess: async (configuration) => {
       await client.cancelQueries({ queryKey: onboardingKey });
-      onSaved?.();
+      onSaved(configuration);
+      onDirtyChange?.(false);
       client.setQueryData(onboardingKey, configuration);
       setDraft(null);
     },
@@ -50,9 +56,19 @@ export function Sources({
 
   function change(agentId: AgentSource["agentId"], fields: Partial<AgentSource>) {
     mutation.reset();
-    setDraft(
-      rows.map((source) => (source.agentId === agentId ? { ...source, ...fields } : source)),
+    const next = rows.map((source) =>
+      source.agentId === agentId ? { ...source, ...fields } : source,
     );
+    const dirty = next.some((row, index) => {
+      const saved = sources[index];
+      return (
+        row.enabled !== saved.enabled ||
+        row.discoveryType !== saved.discoveryType ||
+        row.directory !== saved.directory
+      );
+    });
+    setDraft(dirty ? next : null);
+    onDirtyChange?.(dirty);
   }
 
   return (
@@ -60,7 +76,7 @@ export function Sources({
       className="grid gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        if (mutation.isPending) return;
+        if (disabled || mutation.isPending) return;
         mutation.mutate(
           rows.map(({ agentId, discoveryType, enabled, directory }) =>
             discoveryType === "manual"
@@ -80,7 +96,7 @@ export function Sources({
         return (
           <fieldset
             key={source.agentId}
-            disabled={mutation.isPending}
+            disabled={disabled || mutation.isPending}
             className="grid min-w-0 gap-3 border-t pt-4"
           >
             <legend className="sr-only">{source.name}</legend>
@@ -150,9 +166,15 @@ export function Sources({
           </p>
         )}
       <div className="flex flex-wrap items-center justify-end gap-3">
-        {mutation.isSuccess && !onSaved && <p role="status">Sources saved.</p>}
-        <Button type="submit" disabled={mutation.isPending}>
-          {mutation.isPending ? "Saving…" : submitLabel}
+        {mutation.isSuccess && !onboarding && <p role="status">Sources saved.</p>}
+        <Button type="submit" disabled={disabled || mutation.isPending}>
+          {mutation.isPending
+            ? "Saving…"
+            : !onboarding
+              ? "Save settings"
+              : rows.some((row) => row.enabled)
+                ? "Save and import"
+                : "Save and continue"}
         </Button>
       </div>
     </form>

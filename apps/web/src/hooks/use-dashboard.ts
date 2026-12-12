@@ -3,11 +3,13 @@ import { useLocation, useSearchParams } from "react-router";
 import { paths } from "@/config/paths";
 import { periodFor } from "@/lib/dates";
 import { globalParams, filtered } from "@/lib/filters";
+import type { Ingestion } from "@/features/ingestion/hooks/use-ingestion";
 import type { Prices, Scope } from "@/types/dashboard";
 import type { OnboardingConfiguration } from "@/types/onboarding";
 
 export type WorkspaceState = {
   configuration: OnboardingConfiguration;
+  ingestion: Ingestion;
   prices: Prices;
   source: Scope;
   now: number;

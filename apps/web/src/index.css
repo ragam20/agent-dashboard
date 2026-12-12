@@ -499,7 +499,14 @@
       clip-path: inset(50%);
     }
     .sidebar-footer {
-      display: none;
+      grid-column: 1 / -1;
+      padding: 0 0 var(--space-2);
+      border: 0;
+    }
+    .sidebar-footer div {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
     }
     .main-nav {
       display: grid;
