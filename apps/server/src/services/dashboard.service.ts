@@ -52,8 +52,8 @@ export class DashboardService {
   }
   projects(query: ProjectQuery): ProjectsResponse {
     const asOf = Date.now();
-    const { agent, page, limit } = query;
-    const q = dashboardQuery.parse(query);
+    const { agent, page, limit, ...periodQuery } = query;
+    const q = dashboardQuery.parse({ agent, ...periodQuery });
     const bounds = period(q, asOf);
     const { history, prices } = this.repo.snapshot(() => ({
       history: this.repo.read(agent, bounds),
