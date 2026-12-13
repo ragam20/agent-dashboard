@@ -1,15 +1,18 @@
 {
   "name": "agent-dashboard",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "",
   "main": "index.js",
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check",
-
     "lint:fix": "oxlint --fix",
     "lint:web": "oxlint apps/web",
-    "lint:server": "oxlint apps/server"
+    "lint:server": "oxlint apps/server",
+    "build": "node scripts/release/build.mjs",
+    "pack:cli": "node scripts/release/package.mjs cli",
+    "pack:linux": "node scripts/release/package.mjs linux",
+    "release:prepare": "node scripts/release/package.mjs both"
   },
   "keywords": [],
   "author": "",
@@ -30,5 +33,6 @@
     "oxlint": "^1.97.0",
     "prettier": "^3.10.2",
     "typescript": "^7.0.2"
-  }
+  },
+  "private": true
 }
