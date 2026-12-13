@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
-import { useLegacyDashboard } from "@/hooks/use-dashboard";
-import { downloadCsv, exportsByType, type ExportType } from "@/lib/csv";
+import { useDashboard } from "@/hooks/use-dashboard";
+import { filters } from "@/features/dashboard/hooks/query";
+import { exportLabels, type ExportDataset } from "@/features/export/api/export-csv";
+import { useExportCsv } from "@/features/export/hooks/use-export-csv";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,38 +13,71 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
-export function Export({ initial = "sessions" }: { initial?: ExportType }) {
-  const { scope, prices, period } = useLegacyDashboard();
-  const [type, setType] = useState(initial);
+export function Export({
+  initial = "sessions",
+  scope = "global",
+}: {
+  initial?: ExportDataset;
+  scope?: "sessions" | "analytics" | "global";
+}) {
+  const { params, global, incomplete } = useDashboard();
+  const mutation = useExportCsv();
+  const [dataset, setDataset] = useState(initial);
   const [open, setOpen] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (mutation.isPending) return;
+        if (next) {
+          setDataset(initial);
+          mutation.reset();
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger render={<Button variant="outline" />}>
         <Download />
         Export CSV
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent showCloseButton={!mutation.isPending}>
         <DialogTitle>Export data</DialogTitle>
         <DialogDescription>
           Download every matching row across all pages, using the current filters.
         </DialogDescription>
         <label className="field">
           Dataset
-          <select value={type} onChange={(e) => setType(e.target.value as ExportType)}>
-            {Object.entries(exportsByType).map(([key, label]) => (
+          <select
+            value={dataset}
+            disabled={mutation.isPending}
+            onChange={(e) => setDataset(e.target.value as ExportDataset)}
+          >
+            {Object.entries(exportLabels).map(([key, label]) => (
               <option key={key} value={key}>
                 {label}
               </option>
             ))}
           </select>
         </label>
+        {incomplete && <p className="muted">Select both dates before downloading.</p>}
+        {mutation.isError && (
+          <p className="form-error" role="alert">
+            {mutation.error.message}
+          </p>
+        )}
         <Button
+          disabled={mutation.isPending || incomplete}
           onClick={() => {
-            downloadCsv(type, scope, prices, period);
-            setOpen(false);
+            if (mutation.isPending || incomplete) return;
+            const query = new URLSearchParams(
+              filters(scope === "global" ? global : params, scope === "sessions"),
+            );
+            query.delete("page");
+            query.delete("limit");
+            mutation.mutate({ dataset, filters: query }, { onSuccess: () => setOpen(false) });
           }}
         >
-          Download CSV
+          <span aria-live="polite">{mutation.isPending ? "Preparing CSV…" : "Download CSV"}</span>
         </Button>
       </DialogContent>
     </Dialog>

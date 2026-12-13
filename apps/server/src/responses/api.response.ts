@@ -19,7 +19,6 @@ export interface ErrorResponse {
   success: false;
   errorInfo: ErrorInfo;
   timestamp: string;
-  stack?: string;
 }
 
 export type ApiResponse<T> = SuccessResponse<T> | ErrorResponse;

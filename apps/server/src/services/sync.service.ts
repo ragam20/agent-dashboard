@@ -4,6 +4,7 @@ import type { DashboardDatabase } from "../db/index.ts";
 import { HttpException } from "../exceptions/http.exception.ts";
 import { IngestionRepository } from "../repositories/ingestion.repository.ts";
 import { IngestionService } from "./ingestion.service.ts";
+import { rejectedEvents } from "./ingestion/input.ts";
 
 export class SyncService {
   readonly ingestion: IngestionService;
@@ -139,6 +140,7 @@ export class SyncService {
       lastSyncedAt: source.lastSyncedAt,
       importedSessions: Number(source.importedSessions),
       importedEvents: Number(source.importedEvents),
+      ...rejectedEvents(source.diagnostics),
       lastErrorCode: source.lastErrorCode,
       diagnostics: source.diagnostics ?? {},
     }));

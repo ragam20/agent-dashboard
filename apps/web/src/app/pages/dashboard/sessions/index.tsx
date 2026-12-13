@@ -14,6 +14,7 @@ import {
 import { AgentBadge, StatusBadge } from "@/components/dashboard";
 import { Button } from "@/components/ui/button";
 import { Filters } from "@/components/filters";
+import { Export } from "@/components/export";
 import { Coverage, QueryState } from "@/features/dashboard/components/query-state";
 import { useSessions } from "@/features/sessions/hooks/use-sessions";
 import { useDashboard } from "@/hooks/use-dashboard";
@@ -58,12 +59,19 @@ export default function Sessions() {
       <div className="grid gap-4 p-4 md:p-6">
         <Filters search />
         <QueryState query={query} mode="list" />
-        {data && (
-          <>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {data && (
             <p role="status" className="text-sm muted">
               {data.pagination.total} matching{" "}
               {data.pagination.total === 1 ? "session" : "sessions"}
             </p>
+          )}
+          <div className="ml-auto">
+            <Export scope="sessions" />
+          </div>
+        </div>
+        {data && (
+          <>
             <Coverage coverage={data.coverage} />
             {page > pages && pages > 0 && (
               <Button variant="outline" onClick={() => update({ page: "1" })}>

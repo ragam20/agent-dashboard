@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Row } from "../../types/ingestion.ts";
 import { identifier, object } from "./metadata.ts";
@@ -46,6 +47,9 @@ const observation = z.discriminatedUnion("type", [
 export const resumeSchema = z.strictObject({
   modified: z.string().regex(/^-?\d+$/),
   prefix: z.int().nonnegative(),
+  rejectedPrefix: z
+    .strictObject({ skippedEvents: z.int().nonnegative(), failedEvents: z.int().nonnegative() })
+    .optional(),
   start: z.string().regex(/^\d+$/),
   boundary: id,
   anchor: z.strictObject({ offset: z.string().regex(/^\d+$/), marker: id }).nullable(),
@@ -145,8 +149,8 @@ export function project(agent: string, row: Row): Observation | undefined {
   }
 }
 
-// Verify the last complete record without storing its text or a content hash.
-export function marker(row: Row) {
+// Fingerprint the selected metadata without persisting the source record.
+function markerMetadata(row: Row) {
   const data = (row.payload ?? row.message ?? {}) as Row;
   const total = (data.info as Row | undefined)?.total_token_usage as Row | undefined;
   const count = (value: unknown) => (Number.isSafeInteger(value) ? value : null);
@@ -162,4 +166,13 @@ export function marker(row: Row) {
     count(total?.input_tokens),
     count(total?.output_tokens),
   ]);
+}
+
+export function marker(row: Row) {
+  return createHash("sha256").update(markerMetadata(row)).digest("hex");
+}
+
+export function matchesMarker(row: Row, saved: string) {
+  // Older checkpoints stored the projection directly.
+  return saved === (saved.startsWith("[") ? markerMetadata(row) : marker(row));
 }

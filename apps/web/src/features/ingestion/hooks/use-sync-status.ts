@@ -7,6 +7,8 @@ export function sourceStatus(source: SyncSource) {
   if (source.lastErrorCode) return { label: "Sync failed", color: "text-[var(--error)]" };
   if (!source.watching) return { label: "Watcher offline", color: "text-[var(--warning)]" };
   if (source.lastSyncedAt === null) return { label: "Waiting for first sync", color: "muted" };
+  if (source.skippedEvents || source.failedEvents)
+    return { label: "Watching with record warnings", color: "text-[var(--warning)]" };
   return { label: "Watching", color: "text-[var(--success)]" };
 }
 
@@ -46,6 +48,6 @@ export function useSyncStatus() {
     status,
     loading: query.isPending,
     failed: query.isError,
-    refresh: query.refetch,
+    updatedAt: query.dataUpdatedAt,
   };
 }

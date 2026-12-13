@@ -8,15 +8,19 @@ export function IngestionSummary({
   if (!result) return null;
   return (
     <>
+      <p className="muted text-xs">
+        Counts from this run. Each skipped or failed input event is one JSONL record. A valid record
+        can produce multiple activity events.
+      </p>
       <Facts
         items={[
           ["Sources checked", result.sources],
           ["Files checked", result.files],
           ["New sessions", result.sessions],
-          ["New events", result.events],
-          ["Import failures", result.failures],
-          ["Invalid records", result.diagnostics.INVALID_LINE ?? 0],
-          ["Unsupported records", result.diagnostics.UNSUPPORTED_RECORD ?? 0],
+          ["New activity events", result.events],
+          ["Skipped input events", result.skippedEvents],
+          ["Failed input events", result.failedEvents],
+          ["Operational failures", result.failures],
         ]}
       />
       {diagnostics.length > 0 && (

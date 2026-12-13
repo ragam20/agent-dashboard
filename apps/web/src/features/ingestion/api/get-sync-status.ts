@@ -17,6 +17,8 @@ const source = z.object({
   lastSyncedAt: timestamp,
   importedSessions: count,
   importedEvents: count,
+  skippedEvents: count,
+  failedEvents: count,
   lastErrorCode: diagnostic.nullable(),
   diagnostics: z.partialRecord(diagnostic, count),
 });

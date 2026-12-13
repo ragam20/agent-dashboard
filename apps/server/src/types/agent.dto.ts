@@ -1,7 +1,9 @@
 import { z } from "zod";
 
+import { agentIds } from "./onboarding.dto.ts";
+
 export const agentParamsSchema = z.object({
-  id: z.string().regex(/^[^\s/]+$/, "Invalid agent ID"),
+  id: z.enum(agentIds),
 });
 
 export interface AgentDto {

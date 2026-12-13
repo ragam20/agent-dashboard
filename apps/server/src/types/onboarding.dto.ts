@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { z } from "zod";
 
 export const agentIds = ["codex", "claude-code"] as const;
@@ -8,7 +9,7 @@ const sourceFields = {
   enabled: z.boolean(),
 };
 
-export const saveSourcesSchema = z.object({
+export const saveSourcesSchema = z.strictObject({
   sources: z
     .array(
       z.discriminatedUnion("discoveryType", [
@@ -20,7 +21,12 @@ export const saveSourcesSchema = z.object({
             .string()
             .trim()
             .min(1)
-            .refine((value) => !value.includes("\0"), "Invalid directory"),
+            .max(4096)
+            .refine((value) => !value.includes("\0"), "Invalid directory")
+            .refine(
+              (value) => isAbsolute(value) || value.startsWith("~/"),
+              "Enter an absolute directory or a path starting with ~/",
+            ),
         }),
       ]),
     )

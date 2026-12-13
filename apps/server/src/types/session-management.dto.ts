@@ -6,9 +6,14 @@ import { identifier } from "../services/ingestion/metadata.ts";
 
 export const excludedQuery = turnsQuery.extend({
   ...profile.shape,
-  query: z.string().trim().default(""),
+  query: z.string().trim().max(430).default(""),
 });
-export const deletion = z.strictObject({ revision: z.string().min(1).max(256) });
+export const deletion = z.strictObject({
+  revision: z
+    .string()
+    .length(64)
+    .regex(/^[0-9a-f]+$/),
+});
 export const reimportBody = z
   .strictObject({
     agentId: z.enum(agentIds),

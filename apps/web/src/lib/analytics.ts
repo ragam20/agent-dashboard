@@ -1,4 +1,4 @@
-import type { Prices, Scope, Usage } from "@/types/dashboard";
+import type { Prices, Usage } from "@/types/dashboard";
 import { usageMetrics } from "./pricing";
 
 export function groupBy<T>(items: T[], key: (row: T) => string | null) {
@@ -14,29 +14,4 @@ export function usageBy(rows: Usage[], key: "effort" | "modelId", prices: Prices
   return groupBy(rows, (row) => row[key])
     .map(({ name, rows }) => ({ name, ...usageMetrics(rows, prices) }))
     .sort((a, b) => b.tokens - a.tokens);
-}
-export function activityMetrics(scope: Scope, prices: Prices) {
-  const { usage, turns, events } = scope;
-  const calls = events.filter((event) => event.type === "tool-call");
-  const durations = turns.flatMap((turn) =>
-    turn.endedAt === null ? [] : [(turn.endedAt - turn.at) / 1000],
-  );
-  const turnIds = new Set([
-    ...turns.map((row) => row.id),
-    ...[...usage, ...events].flatMap((row) => (row.turnId ? [row.turnId] : [])),
-  ]);
-  return {
-    ...usageMetrics(usage, prices),
-    sessions: scope.sessions.length,
-    turns: turnIds.size,
-    calls: calls.length,
-    errors: events.filter((row) => row.type === "error").length,
-    tools: groupBy(calls, (event) => event.tool!)
-      .map(({ name, rows }) => ({ name, value: rows.length }))
-      .sort((a, b) => b.value - a.value),
-    duration: durations.length
-      ? durations.reduce((sum, value) => sum + value, 0) / durations.length
-      : null,
-    lastActivity: Math.max(...[...usage, ...turns, ...events].map((row) => row.at)),
-  };
 }

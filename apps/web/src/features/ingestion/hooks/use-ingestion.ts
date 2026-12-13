@@ -1,3 +1,4 @@
+import { isLocalRequestRequired } from "@/lib/mutation-api";
 import { useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
@@ -8,7 +9,8 @@ import { runIngestion } from "../api/run-ingestion";
 
 function classifyError(error: Error | null) {
   if (!error) return null;
-  if (!isAxiosError(error) || !error.response) return "unknown";
+  if (isLocalRequestRequired(error)) return "local-request";
+  if (!isAxiosError(error) || !error.response || error.response.status === 502) return "unknown";
   return error.response.status === 409 ? "conflict" : "failed";
 }
 
@@ -25,12 +27,16 @@ export function useIngestion() {
   } = useMutation({
     mutationFn: (action: "import" | "rescan") => runIngestion(action),
     retry: false,
-    onSettled: () => {
-      running.current = false;
-      for (const key of ["dashboard", "sessions", "models"])
-        void client.invalidateQueries({ queryKey: [key] });
-      void client.invalidateQueries({ queryKey: syncKey });
-      void client.invalidateQueries({ queryKey: onboardingKey });
+    onSettled: async () => {
+      try {
+        await Promise.all(
+          [["dashboard"], ["sessions"], ["models"], syncKey, onboardingKey].map((queryKey) =>
+            client.invalidateQueries({ queryKey }),
+          ),
+        );
+      } finally {
+        running.current = false;
+      }
     },
   });
 
@@ -52,14 +58,18 @@ export function useIngestion() {
       ? "Rescanning sources…"
       : "Importing history…"
     : failure === "conflict"
-      ? "Import already running"
-      : failed || failure
-        ? operation + " failed"
-        : warning
-          ? operation + " warnings"
-          : result?.sources
-            ? operation + " complete"
-            : "Manage imports";
+      ? "Sync already running"
+      : failure === "unknown"
+        ? operation + " result unknown"
+        : failure === "local-request"
+          ? operation + " request denied"
+          : failed
+            ? operation + " failed"
+            : warning
+              ? operation + " completed with warnings"
+              : result?.sources
+                ? operation + " complete"
+                : "Manage imports";
 
   return {
     run,

@@ -37,7 +37,6 @@ function useChart() {
 }
 
 function ChartContainer({
-  id,
   className,
   children,
   config,
@@ -54,18 +53,18 @@ function ChartContainer({
   }
 }) {
   const uniqueId = React.useId()
-  const chartId = `chart-${id ?? uniqueId.replace(/:/g, "")}`
+  const chartId = `chart-${uniqueId.replace(/[^a-zA-Z0-9_-]/g, "")}`
 
   return (
     <ChartContext.Provider value={{ config }}>
       <div
+        {...props}
         data-slot="chart"
         data-chart={chartId}
         className={cn(
           "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
           className
         )}
-        {...props}
       >
         <ChartStyle id={chartId} config={config} />
         <RechartsPrimitive.ResponsiveContainer
@@ -78,37 +77,24 @@ function ChartContainer({
   )
 }
 
+// Series keys are internal identifiers. Put source-provided names in the label.
+const seriesKey = /^[a-zA-Z][a-zA-Z0-9_-]*$/
+const themeColor =
+  /^var\(--(?:chart-[1-5]|primary|secondary|accent|muted|foreground|border)\)$/
+
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
-  const colorConfig = Object.entries(config).filter(
-    ([, config]) => config.theme ?? config.color
-  )
-
-  if (!colorConfig.length) {
-    return null
-  }
-
-  return (
-    <style
-      dangerouslySetInnerHTML={{
-        __html: Object.entries(THEMES)
-          .map(
-            ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
-${colorConfig
-  .map(([key, itemConfig]) => {
-    const color =
-      itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ??
-      itemConfig.color
-    return color ? `  --color-${key}: ${color};` : null
+  const rules = Object.entries(THEMES).flatMap(([theme, prefix]) => {
+    const declarations = Object.entries(config).flatMap(([key, series]) => {
+      const color = series.theme?.[theme as keyof typeof THEMES] ?? series.color
+      return seriesKey.test(key) && color && themeColor.test(color)
+        ? [`--color-${key}: ${color};`]
+        : []
+    })
+    return declarations.length
+      ? [`${prefix} [data-chart=${id}] { ${declarations.join(" ")} }`]
+      : []
   })
-  .join("\n")}
-}
-`
-          )
-          .join("\n"),
-      }}
-    />
-  )
+  return rules.length ? <style>{rules.join("\n")}</style> : null
 }
 
 const ChartTooltip = RechartsPrimitive.Tooltip
@@ -126,7 +112,7 @@ function ChartTooltipContent({
   formatter,
   color,
   nameKey,
-  labelKey,
+  labelKey
 }: React.ComponentProps<typeof RechartsPrimitive.Tooltip> &
   React.ComponentProps<"div"> & {
     hideLabel?: boolean
@@ -176,7 +162,7 @@ function ChartTooltipContent({
     hideLabel,
     labelClassName,
     config,
-    labelKey,
+    labelKey
   ])
 
   if (!active || !payload?.length) {
@@ -225,13 +211,13 @@ function ChartTooltipContent({
                               "w-1": indicator === "line",
                               "w-0 border-[1.5px] border-dashed bg-transparent":
                                 indicator === "dashed",
-                              "my-0.5": nestLabel && indicator === "dashed",
+                              "my-0.5": nestLabel && indicator === "dashed"
                             }
                           )}
                           style={
                             {
                               "--color-bg": indicatorColor,
-                              "--color-border": indicatorColor,
+                              "--color-border": indicatorColor
                             } as React.CSSProperties
                           }
                         />
@@ -274,7 +260,7 @@ function ChartLegendContent({
   hideIcon = false,
   payload,
   verticalAlign = "bottom",
-  nameKey,
+  nameKey
 }: React.ComponentProps<"div"> & {
   hideIcon?: boolean
   nameKey?: string
@@ -312,7 +298,7 @@ function ChartLegendContent({
                 <div
                   className="h-2 w-2 shrink-0 rounded-[2px]"
                   style={{
-                    backgroundColor: item.color,
+                    backgroundColor: item.color
                   }}
                 />
               )}
@@ -365,6 +351,5 @@ export {
   ChartTooltip,
   ChartTooltipContent,
   ChartLegend,
-  ChartLegendContent,
-  ChartStyle,
+  ChartLegendContent
 }

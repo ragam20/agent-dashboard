@@ -61,7 +61,7 @@ export class OnboardingService {
       sources: agentIds.map((agentId) => {
         const automatic = defaults[agentId];
         const source = saved.find((row) => row.agentId === agentId);
-        const directory = source?.discoveryType === "manual" ? source.directory : automatic;
+        const directory = source?.directory ?? automatic;
         const status = directoryStatus(directory);
         return {
           agentId,

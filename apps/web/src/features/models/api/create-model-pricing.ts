@@ -1,8 +1,8 @@
-import axios from "axios";
+import { mutationApi } from "@/lib/mutation-api";
 import type { ApiResponse } from "@/types/response";
 import { pricingVersion, type PricingBody, type PricingVersion } from "@/types/model";
 export async function createModelPricing(id: string, body: PricingBody) {
-  const { data } = await axios.post<ApiResponse<PricingVersion>>(
+  const { data } = await mutationApi.post<ApiResponse<PricingVersion>>(
     "/api/models/" + id + "/pricing",
     body,
   );
