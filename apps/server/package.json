@@ -1,5 +1,5 @@
 {
-  "name": "agent-dashboard/server",
+  "name": "@agent-dashboard/server",
   "version": "0.1.0",
   "description": "",
   "main": "dist/src/server.js",
