@@ -61,21 +61,13 @@ export function IngestionStatus({
                     : "shrink-0 text-[var(--success)]"
               }
             />
-            {warning
-              ? rescan
-                ? "Rescan completed with warnings"
-                : "Import completed with warnings"
-              : error === "unknown"
-                ? rescan
-                  ? "Rescan result unknown"
-                  : "Import result unknown"
-                : status}
+            {status}
           </Heading>
         )}
         {error === "unknown" && (
-          <p>We couldn’t confirm the result. Check your connection before retrying.</p>
+          <p>Check your connection and the current sync status before trying again.</p>
         )}
-        {error === "conflict" && <p>Wait for the current import to finish before trying again.</p>}
+        {error === "conflict" && <p>Wait for the current sync to finish before trying again.</p>}
         {error === "failed" && (
           <p>
             Agent Monitor couldn’t finish reading your session history. Try again or check your
@@ -107,7 +99,7 @@ export function IngestionStatus({
           disabled={disabled || !enabled.length}
           onClick={() => run(onboarding ? "import" : "rescan")}
         >
-          {retry ? "Try again" : "Rescan sources"}
+          {onboarding ? "Try again" : "Rescan Sources"}
         </Button>
       )}
     </div>

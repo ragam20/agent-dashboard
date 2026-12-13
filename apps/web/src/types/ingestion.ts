@@ -15,11 +15,19 @@ export const diagnosticLabels = {
 } as const;
 
 export type IngestionDiagnostic = keyof typeof diagnosticLabels;
+export const sourceAccessCodes = [
+  "SOURCE_UNAVAILABLE",
+  "FILE_UNAVAILABLE",
+  "OUTSIDE_SOURCE",
+] as const;
+
 export type IngestionResult = {
   sources: number;
   files: number;
   sessions: number;
   events: number;
+  skippedEvents: number;
+  failedEvents: number;
   failures: number;
   diagnostics: Partial<Record<IngestionDiagnostic, number>>;
 };

@@ -1,12 +1,14 @@
 import { useReimportSession } from "@/features/settings/hooks/use-reimport-session";
 import { useQueryClient } from "@tanstack/react-query";
 import { advanced } from "@/features/dashboard/hooks/query";
-import { createContext, useContext, useRef } from "react";
+import { createContext, useContext, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useLocation, useSearchParams } from "react-router";
 import { paths } from "@/config/paths";
 import { periodFor } from "@/lib/dates";
 import { globalParams, filtered } from "@/lib/filters";
 import { useSyncStatus } from "@/features/ingestion/hooks/use-sync-status";
+import { syncKey } from "@/features/ingestion/api/get-sync-status";
 import type { Ingestion } from "@/features/ingestion/hooks/use-ingestion";
 import type { Prices, Scope } from "@/types/dashboard";
 import type { OnboardingConfiguration } from "@/types/onboarding";
@@ -15,9 +17,6 @@ export type WorkspaceState = {
   configuration: OnboardingConfiguration;
   ingestion: Ingestion;
   now: number;
-  refresh: () => void;
-  refreshing: boolean;
-  refreshFailed: boolean;
 };
 export const DashboardContext = createContext<ReturnType<typeof useDashboardState> | null>(null);
 export function useDashboard() {
@@ -27,11 +26,50 @@ export function useDashboardState(context: WorkspaceState) {
   const client = useQueryClient();
   const sync = useSyncStatus();
   const reimport = useReimportSession();
+  const [refreshedAt, setRefreshedAt] = useState(0);
+  const [refreshState, setRefreshState] = useState({
+    pending: false,
+    failed: false,
+    syncUpdatedAt: 0,
+  });
   const listPosition = useRef<{ key: string; top: number; left: number } | null>(null);
   const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
   const global = globalParams(params);
-  const period = periodFor(global, context.now);
+  const now = Math.max(context.now, refreshedAt);
+  const period = periodFor(global, now);
+
+  async function refresh() {
+    if (refreshState.pending) return;
+    // Commit the new relative date range before selecting the active queries.
+    flushSync(() => {
+      setRefreshedAt(Date.now());
+      setRefreshState((state) => ({ ...state, pending: true, failed: false }));
+    });
+    let failed = true;
+    try {
+      const queries = client.getQueryCache().findAll({
+        type: "active",
+        predicate: ({ queryKey: [root] }) =>
+          root === "dashboard" || root === "sessions" || root === "models" || root === syncKey[0],
+      });
+      const results = await Promise.allSettled(
+        queries.map(({ queryKey }) =>
+          client.refetchQueries(
+            { queryKey, exact: true },
+            { throwOnError: true, cancelRefetch: false },
+          ),
+        ),
+      );
+      failed = results.some(({ status }) => status === "rejected");
+    } finally {
+      setRefreshState({
+        pending: false,
+        failed,
+        syncUpdatedAt: client.getQueryState(syncKey)?.dataUpdatedAt ?? 0,
+      });
+    }
+  }
   function link(path: string, extra: Record<string, string> = {}) {
     const query = new URLSearchParams(global);
     if (
@@ -56,15 +94,14 @@ export function useDashboardState(context: WorkspaceState) {
   const incomplete = params.get("range") === "custom" && (!params.get("from") || !params.get("to"));
   return {
     ...context,
+    now,
     listPosition,
     reimport,
     sync,
-    refresh: () => {
-      context.refresh();
-      for (const key of ["dashboard", "sessions", "models"])
-        void client.invalidateQueries({ queryKey: [key] });
-      void sync.refresh();
-    },
+    refresh,
+    refreshing: refreshState.pending,
+    refreshFailed: refreshState.failed,
+    refreshedSyncAt: refreshState.syncUpdatedAt,
     params,
     global,
     period,

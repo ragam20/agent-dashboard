@@ -16,6 +16,8 @@ const responseSchema = z.object({
     files: count,
     sessions: count,
     events: count,
+    skippedEvents: count,
+    failedEvents: count,
     failures: count,
     diagnostics: z.partialRecord(
       z.enum(Object.keys(diagnosticLabels) as IngestionDiagnostic[]),

@@ -46,6 +46,9 @@ const observation = z.discriminatedUnion("type", [
 export const resumeSchema = z.strictObject({
   modified: z.string().regex(/^-?\d+$/),
   prefix: z.int().nonnegative(),
+  rejectedPrefix: z
+    .strictObject({ skippedEvents: z.int().nonnegative(), failedEvents: z.int().nonnegative() })
+    .optional(),
   start: z.string().regex(/^\d+$/),
   boundary: id,
   anchor: z.strictObject({ offset: z.string().regex(/^\d+$/), marker: id }).nullable(),

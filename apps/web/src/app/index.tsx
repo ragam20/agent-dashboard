@@ -55,9 +55,11 @@ function Workspace() {
   const location = useLocation();
   const ingestion = useIngestion();
   const [completedOn, setCompletedOn] = useState<string>();
-  const { data, isError, isFetching, refetch, dataUpdatedAt } = useQuery({
+  const { data, isError, refetch, dataUpdatedAt } = useQuery({
     queryKey: onboardingKey,
     queryFn: getOnboarding,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
   const initialConfiguration = useRef(true);
   useEffect(() => {
@@ -70,10 +72,9 @@ function Workspace() {
     )
       ingestion.run();
   }, [data, ingestion]);
-  const refresh = () => void refetch();
   if (!data) {
     return isError ? (
-      <ErrorPage retry={refresh} />
+      <ErrorPage retry={() => void refetch()} />
     ) : (
       <main role="status">Loading agent sources…</main>
     );
@@ -92,16 +93,7 @@ function Workspace() {
     );
   }
   if (!data.completed) return <Navigate to={paths.onboarding} replace />;
-  return (
-    <Dashboard
-      configuration={data}
-      ingestion={ingestion}
-      now={dataUpdatedAt}
-      refreshing={isFetching}
-      refreshFailed={isError}
-      refresh={refresh}
-    />
-  );
+  return <Dashboard configuration={data} ingestion={ingestion} now={dataUpdatedAt} />;
 }
 
 export default function App() {

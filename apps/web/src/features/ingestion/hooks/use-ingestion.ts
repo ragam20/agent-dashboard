@@ -25,12 +25,16 @@ export function useIngestion() {
   } = useMutation({
     mutationFn: (action: "import" | "rescan") => runIngestion(action),
     retry: false,
-    onSettled: () => {
-      running.current = false;
-      for (const key of ["dashboard", "sessions", "models"])
-        void client.invalidateQueries({ queryKey: [key] });
-      void client.invalidateQueries({ queryKey: syncKey });
-      void client.invalidateQueries({ queryKey: onboardingKey });
+    onSettled: async () => {
+      try {
+        await Promise.all(
+          [["dashboard"], ["sessions"], ["models"], syncKey, onboardingKey].map((queryKey) =>
+            client.invalidateQueries({ queryKey }),
+          ),
+        );
+      } finally {
+        running.current = false;
+      }
     },
   });
 
@@ -52,14 +56,16 @@ export function useIngestion() {
       ? "Rescanning sources…"
       : "Importing history…"
     : failure === "conflict"
-      ? "Import already running"
-      : failed || failure
-        ? operation + " failed"
-        : warning
-          ? operation + " warnings"
-          : result?.sources
-            ? operation + " complete"
-            : "Manage imports";
+      ? "Sync already running"
+      : failure === "unknown"
+        ? operation + " result unknown"
+        : failed
+          ? operation + " failed"
+          : warning
+            ? operation + " completed with warnings"
+            : result?.sources
+              ? operation + " complete"
+              : "Manage imports";
 
   return {
     run,

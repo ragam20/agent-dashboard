@@ -20,7 +20,7 @@ export function SyncStatus() {
   if (sync.failed)
     return (
       <p role="status" className="form-error">
-        Couldn’t load sync status. Use Refresh to try again.
+        Couldn’t load sync status. Use Refresh Dashboard to try again.
       </p>
     );
   return (
@@ -38,13 +38,13 @@ export function SyncStatus() {
               Last successful sync{" "}
               {source.lastSyncedAt === null ? "— Never" : timestamp(source.lastSyncedAt)}
             </p>
-            {source.enabled && source.lastErrorCode && !source.syncing && (
+            {source.lastErrorCode && !source.syncing && (
               <p className="text-xs text-[var(--error)]">
-                {diagnosticLabels[source.lastErrorCode]}
+                Last sync error · {diagnosticLabels[source.lastErrorCode]}
                 {source.lastAttemptAt !== null && <> · {timestamp(source.lastAttemptAt)}</>}
               </p>
             )}
-            {source.enabled && !source.watching && !source.lastErrorCode && (
+            {source.enabled && !source.watching && (
               <p className="muted text-xs">
                 Automatic monitoring is unavailable. The server checks again every minute.
               </p>
@@ -60,14 +60,27 @@ export function SyncStatus() {
                 <strong className="mono text-foreground">
                   {source.importedEvents.toLocaleString()}
                 </strong>{" "}
-                {source.importedEvents === 1 ? "event" : "events"} imported
+                {source.importedEvents === 1 ? "activity event" : "activity events"} imported
+              </span>
+            </p>
+            <p className="flex flex-wrap gap-x-4 text-xs muted">
+              <span>
+                <strong className="mono text-foreground">
+                  {source.skippedEvents.toLocaleString()}
+                </strong>{" "}
+                skipped input events
+              </span>
+              <span>
+                <strong className="mono text-foreground">
+                  {source.failedEvents.toLocaleString()}
+                </strong>{" "}
+                failed input events
               </span>
             </p>
             {diagnostics.length > 0 && (
               <details>
                 <summary className="cursor-pointer text-xs font-medium text-[var(--warning)]">
-                  View diagnostics (
-                  {diagnostics.reduce((sum, item) => sum + (item.count ?? 0), 0).toLocaleString()})
+                  View diagnostics
                 </summary>
                 <Facts
                   items={diagnostics.map((item) => [

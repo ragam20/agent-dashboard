@@ -238,19 +238,21 @@ export function Shell() {
           <div className="topbar-actions">
             <Button
               variant="outline"
-              aria-label="Refresh source status"
-              onClick={refresh}
+              aria-label="Refresh Dashboard"
+              aria-busy={refreshing}
+              title="Reload saved dashboard data and sync status"
+              onClick={() => void refresh()}
               disabled={refreshing}
             >
-              <RefreshCw />
-              <span>Refresh</span>
+              <RefreshCw className={refreshing ? "motion-safe:animate-spin" : undefined} />
+              <span>{refreshing ? "Refreshing Dashboard…" : "Refresh Dashboard"}</span>
             </Button>
           </div>
         </header>
         <main id="main-content" tabIndex={-1}>
           {refreshFailed && (
             <p className="form-error" role="status">
-              Could not refresh source status. Try again.
+              Could not reload dashboard data or sync status. Try Refresh Dashboard again.
             </p>
           )}
           {page && !id && (

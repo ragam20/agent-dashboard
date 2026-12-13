@@ -14,7 +14,15 @@ import { ClaudeIndex, owner } from "./ingestion/claude.ts";
 import { CodexIndex } from "./ingestion/codex.ts";
 import { LegacyFacts } from "./ingestion/legacy-facts.ts";
 import { discover } from "./ingestion/files.ts";
-import { identity, inspect, scan, version, type Input } from "./ingestion/input.ts";
+import {
+  identity,
+  inspect,
+  invalidMarker,
+  rejectedEvents,
+  scan,
+  version,
+  type Input,
+} from "./ingestion/input.ts";
 import { marker, project } from "./ingestion/resume.ts";
 
 const failures = new Set<Diagnostic>([
@@ -64,7 +72,7 @@ export class IngestionService {
         }
       }
       if (sources.length && totals.failures === 0) this.repository.completeImport(sources);
-      return { sources: sources.length, ...totals, diagnostics };
+      return { sources: sources.length, ...totals, ...rejectedEvents(diagnostics), diagnostics };
     } catch {
       throw new HttpException(500, "IMPORT_FAILED");
     } finally {
@@ -179,9 +187,24 @@ export class IngestionService {
   ) {
     const { info, previous, path } = input;
     let resume = input.resume ? previous?.resume : null;
+    const oldDiagnostics = previous?.diagnostics ?? {};
+    const oldRejections = rejectedEvents(oldDiagnostics);
+    const retained = previous?.resume?.rejectedPrefix ?? oldRejections;
+    const appendOffset = input.append ? previous!.byteOffset : 0n;
+    const priorRejections = {
+      UNSUPPORTED_RECORD: retained.skippedEvents,
+      INVALID_LINE: retained.failedEvents,
+    };
     const diagnostics: Diagnostics = {};
-    const recordDiagnostic: Report = (code) => {
+    const recordDiagnostic = (code: Diagnostic, offset?: bigint) => {
       diagnostics[code] = (diagnostics[code] ?? 0) + 1;
+      if (code === "UNSUPPORTED_RECORD" || code === "INVALID_LINE") {
+        if (input.unchanged) return;
+        if (offset !== undefined && offset < appendOffset && priorRejections[code] > 0) {
+          priorRejections[code]--;
+          return;
+        }
+      }
       report(code);
     };
     if (
@@ -196,22 +219,46 @@ export class IngestionService {
       resume ? previous?.parserState : null,
       resume?.cursor,
     );
-    if (parser.replay) {
-      resume = null;
-      parser = index.parser(path, () => {});
-    } else if (
+    const replay = parser.replay;
+    if (
       input.unchanged &&
+      !replay &&
       !(changed && previous!.resume!.prefix < input.observations.length)
     ) {
       return { sessions: 0, events: 0 };
     }
+    // Older checkpoints did not separate rejected records before and after a deferred cursor.
+    const hasUntrackedTail =
+      resume &&
+      !resume.rejectedPrefix &&
+      previous!.byteOffset < previous!.fileSize &&
+      (resume.prefix < resume.observations.length || oldDiagnostics.FORK_DEFERRED) &&
+      (oldRejections.skippedEvents || oldRejections.failedEvents);
+    if (replay || hasUntrackedTail) {
+      resume = null;
+      let reading = false;
+      parser = index.parser(path, (code) => {
+        if (reading && !replay) recordDiagnostic(code);
+      });
+      reading = true;
+    }
     const from = resume ? previous!.byteOffset : 0n;
+    const rejectedPrefix = resume ? { ...retained } : rejectedEvents(null);
     if (resume) {
-      for (const [code, count] of Object.entries(previous?.diagnostics ?? {})) {
+      for (const [code, count] of Object.entries(oldDiagnostics)) {
         const key = code as Diagnostic;
-        if (key !== "USAGE_INCOMPLETE" && key !== "FORK_DEFERRED" && key !== "RELATION_CONFLICT")
+        if (
+          key !== "USAGE_INCOMPLETE" &&
+          key !== "FORK_DEFERRED" &&
+          key !== "RELATION_CONFLICT" &&
+          key !== "UNSUPPORTED_RECORD" &&
+          key !== "INVALID_LINE"
+        )
           diagnostics[key] = (diagnostics[key] ?? 0) + count;
       }
+      if (rejectedPrefix.skippedEvents)
+        diagnostics.UNSUPPORTED_RECORD = rejectedPrefix.skippedEvents;
+      if (rejectedPrefix.failedEvents) diagnostics.INVALID_LINE = rejectedPrefix.failedEvents;
     }
     const batch: ParsedRecord[] = [];
     const legacy = reconcileLegacy && !from ? new LegacyFacts() : undefined;
@@ -240,16 +287,22 @@ export class IngestionService {
           state = parser.state;
           if (state && !anchor) anchor = { offset: start, marker: boundary };
         }
-        if (!records) recordDiagnostic("UNSUPPORTED_RECORD");
-        else {
+        if (!records) {
+          recordDiagnostic("UNSUPPORTED_RECORD", offset);
+          if (parser.deferred === undefined) rejectedPrefix.skippedEvents++;
+        } else {
           if (legacy && !(index instanceof ClaudeIndex && index.isExcluded(row)))
             legacy.observe(source.agentId, row, offset, records, parser);
           for (const record of records) batch.push(record);
         }
       },
-      () => {
-        if (parser.deferred === undefined) boundary = "";
-        recordDiagnostic("INVALID_LINE");
+      (bytes, offset) => {
+        if (parser.deferred === undefined) {
+          start = String(offset);
+          boundary = invalidMarker(bytes);
+          rejectedPrefix.failedEvents++;
+        }
+        recordDiagnostic("INVALID_LINE", offset);
       },
       stage
         ? () => {
@@ -299,6 +352,7 @@ export class IngestionService {
             start,
             boundary,
             anchor,
+            rejectedPrefix,
             observations,
             prefix,
             cursor: parser.cursor(),
