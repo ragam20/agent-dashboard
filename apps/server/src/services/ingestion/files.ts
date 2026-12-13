@@ -1,11 +1,35 @@
-import { constants } from "node:fs";
+import { constants, type BigIntStats } from "node:fs";
 import { open, opendir, realpath, stat, type FileHandle } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
+import type { AgentSource } from "../../db/index.ts";
 import type { Diagnostic } from "../../types/ingestion.ts";
 
 function inside(root: string, path: string) {
   const part = relative(root, path);
   return !isAbsolute(part) && part !== ".." && !part.startsWith(".." + sep);
+}
+
+type SourceLocation = Pick<AgentSource, "directory" | "directoryKey">;
+type AccessCode = "OUTSIDE_SOURCE" | "SOURCE_UNAVAILABLE" | "FILE_UNAVAILABLE";
+
+class SourceAccessError extends Error {
+  readonly code: AccessCode;
+
+  constructor(code: AccessCode) {
+    super(code);
+    this.code = code;
+  }
+}
+
+export function fileIssue(error: unknown): AccessCode {
+  return error instanceof SourceAccessError ? error.code : "FILE_UNAVAILABLE";
+}
+
+export async function verifySourceRoot({ directory, directoryKey }: SourceLocation) {
+  const actual = await realpath(directory).catch(() => {
+    throw new SourceAccessError("SOURCE_UNAVAILABLE");
+  });
+  if (actual !== directoryKey) throw new SourceAccessError("OUTSIDE_SOURCE");
 }
 
 export async function* discover(root: string, report: (code: Diagnostic) => void) {
@@ -43,21 +67,43 @@ export async function* discover(root: string, report: (code: Diagnostic) => void
   }
 }
 
-export async function openSourceFile(path: string, root: string) {
-  if (!inside(root, path) || (await realpath(path)) !== path) throw new Error("OUTSIDE_SOURCE");
-  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+export async function verifySourcePath(path: string, source: SourceLocation) {
+  await verifySourceRoot(source);
+  if (!inside(source.directoryKey, path) || (await realpath(path)) !== path) {
+    throw new SourceAccessError("OUTSIDE_SOURCE");
+  }
+}
+
+export function verifySourceLink({ nlink }: BigIntStats) {
+  if (nlink > 1n) throw new SourceAccessError("OUTSIDE_SOURCE");
+  if (nlink !== 1n) throw new SourceAccessError("FILE_UNAVAILABLE");
+}
+
+export async function openSourceFile(path: string, source: SourceLocation) {
+  await verifySourcePath(path, source);
+  const file = await open(
+    path,
+    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+  ).catch((error: NodeJS.ErrnoException) => {
+    throw new SourceAccessError(error.code === "ELOOP" ? "OUTSIDE_SOURCE" : "FILE_UNAVAILABLE");
+  });
   try {
     const info = await file.stat({ bigint: true });
-    // Verify the opened descriptor before reading, including parent-directory swaps.
+    if (!info.isFile()) throw new SourceAccessError("FILE_UNAVAILABLE");
+    verifySourceLink(info);
+    // Linux can verify the descriptor's location even if a parent moved during open.
     const actual = await realpath(process.platform === "linux" ? "/proc/self/fd/" + file.fd : path);
-    const target = await stat(actual, { bigint: true });
-    if (!info.isFile() || actual !== path || info.dev !== target.dev || info.ino !== target.ino) {
-      throw new Error("OUTSIDE_SOURCE");
+    if (actual !== path) throw new SourceAccessError("OUTSIDE_SOURCE");
+    await verifySourcePath(path, source);
+    const target = await stat(path, { bigint: true });
+    if (info.dev !== target.dev || info.ino !== target.ino) {
+      throw new SourceAccessError("FILE_UNAVAILABLE");
     }
+    verifySourceLink(target);
     return { file, info };
-  } catch {
+  } catch (error) {
     await file.close();
-    throw new Error("FILE_UNAVAILABLE");
+    throw error;
   }
 }
 

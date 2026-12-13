@@ -1,3 +1,4 @@
+import { localRequestRequired } from "@/lib/mutation-api";
 import { CheckCircle2, CircleAlert, LoaderCircle, TriangleAlert } from "lucide-react";
 import { AgentBadge } from "@/components/dashboard";
 import { Button } from "@/components/ui/button";
@@ -65,8 +66,12 @@ export function IngestionStatus({
           </Heading>
         )}
         {error === "unknown" && (
-          <p>Check your connection and the current sync status before trying again.</p>
+          <p>
+            Check that Agent Monitor is running and review the current sync status before trying
+            again.
+          </p>
         )}
+        {error === "local-request" && <p>{localRequestRequired}</p>}
         {error === "conflict" && <p>Wait for the current sync to finish before trying again.</p>}
         {error === "failed" && (
           <p>

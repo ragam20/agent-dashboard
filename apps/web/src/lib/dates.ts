@@ -18,8 +18,6 @@ export const presets = {
 };
 export type Period = { start: number; end: number };
 export const dateKey = (at: number) => format(at, "yyyy-MM-dd");
-export const inPeriod = (at: number, period: Period | null) =>
-  !period || (at >= period.start && at < period.end);
 export function periodFor(params: URLSearchParams, now: number): Period | null {
   const today = startOfDay(now);
   const end = +addDays(today, 1);

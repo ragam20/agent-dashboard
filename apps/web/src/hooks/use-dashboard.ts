@@ -6,11 +6,10 @@ import { flushSync } from "react-dom";
 import { useLocation, useSearchParams } from "react-router";
 import { paths } from "@/config/paths";
 import { periodFor } from "@/lib/dates";
-import { globalParams, filtered } from "@/lib/filters";
+import { globalParams } from "@/lib/filters";
 import { useSyncStatus } from "@/features/ingestion/hooks/use-sync-status";
 import { syncKey } from "@/features/ingestion/api/get-sync-status";
 import type { Ingestion } from "@/features/ingestion/hooks/use-ingestion";
-import type { Prices, Scope } from "@/types/dashboard";
 import type { OnboardingConfiguration } from "@/types/onboarding";
 
 export type WorkspaceState = {
@@ -110,12 +109,4 @@ export function useDashboardState(context: WorkspaceState) {
     incomplete,
     reset: () => setParams({}),
   };
-}
-
-// Temporary data for pages that still use the local analytics helpers.
-const source: Scope = { sessions: [], turns: [], events: [], usage: [] };
-const prices: Prices = {};
-export function useLegacyDashboard() {
-  const context = useDashboard();
-  return { ...context, source, prices, scope: filtered(source, context.global, context.period) };
 }

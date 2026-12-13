@@ -20,6 +20,7 @@ import { IngestionController } from "./controllers/ingestion.controller.ts";
 import { OnboardingController } from "./controllers/onboarding.controller.ts";
 import type { DashboardDatabase } from "./db/index.ts";
 import { errorMiddleware } from "./middlewares/error.middleware.ts";
+import { apiBody, localRequest } from "./middlewares/local-request.middleware.ts";
 import { notFoundMiddleware } from "./middlewares/not-found.middleware.ts";
 import { AgentRepository } from "./repositories/agent.repository.ts";
 import { HealthRepository } from "./repositories/health.repository.ts";
@@ -29,8 +30,17 @@ import { AgentService } from "./services/agent.service.ts";
 import { HealthService } from "./services/health.service.ts";
 import { SyncService } from "./services/sync.service.ts";
 import { OnboardingService } from "./services/onboarding.service.ts";
+import { BackupController } from "./controllers/backup.controller.ts";
+import { ExportController } from "./controllers/export.controller.ts";
+import { ExportRepository } from "./repositories/export.repository.ts";
+import { BackupService } from "./services/backup.service.ts";
+import { ExportService } from "./services/export.service.ts";
 
-export function createApp(db: DashboardDatabase, sync = new SyncService(db)): Express {
+export function createApp(
+  db: DashboardDatabase,
+  sync = new SyncService(db),
+  backup = new BackupService(db),
+): Express {
   const health = new HealthController(new HealthService(new HealthRepository(db)));
   const agents = new AgentController(new AgentService(new AgentRepository(db)));
   const onboarding = new OnboardingController(
@@ -50,12 +60,21 @@ export function createApp(db: DashboardDatabase, sync = new SyncService(db)): Ex
     new SessionService(new SessionRepository(db), prices),
     new SessionManagementService(db, sync),
   );
+  const exports = new ExportController(new ExportService(new ExportRepository(db), prices));
+  const backups = new BackupController(backup);
   const app = express();
   app.disable("x-powered-by");
-  app.use(express.json());
+  app.set("trust proxy", false);
+  app.use("/api", (_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  });
+  app.use(localRequest);
   app.use(
     "/api",
-    apiRoutes(health, agents, onboarding, ingestion, dashboard, session, models),
+    apiBody,
+    express.json({ limit: 100 * 1024 }),
+    apiRoutes(health, agents, onboarding, ingestion, dashboard, session, models, exports, backups),
     notFoundMiddleware,
   );
   if (env.NODE_ENV === "production") {

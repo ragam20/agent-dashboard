@@ -61,6 +61,15 @@ function validateStorage(path: string) {
   }
 }
 
+export function validateBackupDirectory(directory: string) {
+  const info = lstatSync(directory, { bigint: true });
+  if (!info.isDirectory() || realpathSync(directory) !== directory) {
+    throw new Error("Invalid dashboard backup directory");
+  }
+  validateStorage(directory);
+  return info;
+}
+
 export function prepareDatabasePaths() {
   const paths = resolveDatabasePaths();
   validateStorage(paths.dataDir);

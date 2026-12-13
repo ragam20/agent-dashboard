@@ -5,9 +5,8 @@ import { useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { SyncStatus } from "@/features/ingestion/components/sync-status";
 import { IngestionStatus } from "@/features/ingestion/components/ingestion-status";
-import { DatabaseBackup } from "lucide-react";
+import { DatabaseBackup } from "@/features/settings/components/database-backup";
 import { Facts, Panel } from "@/components/dashboard";
-import { Button } from "@/components/ui/button";
 import { Export } from "@/components/export";
 import { updateSources } from "@/features/settings/api/update-sources";
 import { Sources } from "@/features/settings/components/sources";
@@ -138,15 +137,7 @@ export default function Settings() {
         >
           <Export />
         </Panel>
-        <Panel
-          title="SQLite backup"
-          description="Database backups aren’t available from Settings yet."
-        >
-          <Button disabled variant="outline">
-            <DatabaseBackup />
-            Create backup
-          </Button>
-        </Panel>
+        <DatabaseBackup />
       </div>
     </>
   );

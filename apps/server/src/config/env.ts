@@ -23,4 +23,10 @@ export const envSchema = z.object({
   CLAUDE_CONFIG_DIR: optionalAgentDirectory,
 });
 
-export const env = envSchema.parse(process.env);
+const config = envSchema.safeParse(process.env);
+if (!config.success) {
+  const fields = config.error.issues.map(({ path }) => path[0]).join(", ");
+  console.error(`Invalid dashboard configuration (${fields})`);
+  process.exit(1);
+}
+export const env = config.data;

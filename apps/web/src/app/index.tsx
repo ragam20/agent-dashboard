@@ -23,7 +23,7 @@ const Settings = lazy(() => import("./pages/dashboard/settings"));
 const client = new QueryClient({
   defaultOptions: {
     queries: { networkMode: "always", retry: false },
-    mutations: { networkMode: "always" },
+    mutations: { networkMode: "always", retry: false },
   },
 });
 function Dashboard(props: WorkspaceState) {
@@ -55,7 +55,7 @@ function Workspace() {
   const location = useLocation();
   const ingestion = useIngestion();
   const [completedOn, setCompletedOn] = useState<string>();
-  const { data, isError, refetch, dataUpdatedAt } = useQuery({
+  const { data, isError, error, refetch, dataUpdatedAt } = useQuery({
     queryKey: onboardingKey,
     queryFn: getOnboarding,
     refetchOnWindowFocus: false,
@@ -74,7 +74,7 @@ function Workspace() {
   }, [data, ingestion]);
   if (!data) {
     return isError ? (
-      <ErrorPage retry={() => void refetch()} />
+      <ErrorPage error={error} retry={() => void refetch()} />
     ) : (
       <main role="status">Loading agent sources…</main>
     );

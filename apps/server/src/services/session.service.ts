@@ -5,7 +5,12 @@ import { HttpException } from "../exceptions/http.exception.ts";
 import type { SessionRepository } from "../repositories/session.repository.ts";
 import type { SessionQuery, TimelineQuery, TurnsQuery } from "../types/session.dto.ts";
 import { dashboardQuery } from "../types/dashboard.dto.ts";
-import { filterHistory, withStatus, type Summary } from "./dashboard/filters.ts";
+import {
+  filterHistory,
+  sortSessionSummaries,
+  withStatus,
+  type Summary,
+} from "./dashboard/filters.ts";
 import { period } from "./dashboard/period.ts";
 import { Tokens, type Usage } from "./dashboard/metrics.ts";
 
@@ -35,16 +40,7 @@ export class SessionService {
     }));
     const book = new PriceBook(prices);
     const { rows, coverage, usage } = filterHistory(history, q, bounds, now, q.query);
-    const value = (row: Summary) =>
-      q.sort === "tokens" ? row.tokens.total : q.sort === "turns" ? row.turns.size : row.last;
-    const sorted = [...rows.values()].sort((a, b) => {
-      const x = value(a),
-        y = value(b);
-      if (x === y) return a.session.id.localeCompare(b.session.id);
-      if (x === null) return 1;
-      if (y === null) return -1;
-      return (x < y ? -1 : 1) * (q.order === "asc" ? 1 : -1);
-    });
+    const sorted = sortSessionSummaries(rows.values(), q);
     const { page, limit } = q;
     const start = (page - 1) * limit;
     const selected = sorted.slice(start, start + limit);

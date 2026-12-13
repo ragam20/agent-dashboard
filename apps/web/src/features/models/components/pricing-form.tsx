@@ -1,3 +1,4 @@
+import { isLocalRequestRequired, localRequestRequired } from "@/lib/mutation-api";
 import { useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { format } from "date-fns";
@@ -19,9 +20,12 @@ type Props = {
 };
 type Errors = Record<string, string>;
 function fields(error: unknown): Errors {
+  if (isLocalRequestRequired(error)) return { form: localRequestRequired };
   if (isAxiosError<ApiResponse<unknown>>(error)) {
     const response = error.response;
-    if (response?.status === 409)
+    if (!response || response.status === 502)
+      return { form: "Could not reach Agent Monitor. Check that the local server is running." };
+    if (response.status === 409)
       return {
         effectiveFrom: "A pricing version already starts at this time. Choose another time.",
       };

@@ -8,6 +8,7 @@ import { HttpException } from "../../exceptions/http.exception.ts";
 import type { Diagnostics, ParsedRecord, Reconciliation, Report } from "../../types/ingestion.ts";
 import type { ReimportRequest } from "../../types/session-management.dto.ts";
 import type { IngestionService } from "../ingestion.service.ts";
+import { fileIssue } from "./files.ts";
 import { identity, type Input } from "./input.ts";
 
 function fail(code: string): never {
@@ -19,18 +20,20 @@ function fail(code: string): never {
 }
 function verify(root: string, directory: string, inputs: Input[]) {
   try {
-    if (realpathSync(directory) !== root) fail("SOURCE_CHANGED");
+    if (realpathSync(directory) !== root) fail("OUTSIDE_SOURCE");
     for (const { path, info } of inputs) {
+      if (realpathSync(path) !== path) fail("OUTSIDE_SOURCE");
       const current = statSync(path, { bigint: true });
+      if (current.nlink > 1n) fail("OUTSIDE_SOURCE");
       if (
-        realpathSync(path) !== path ||
         identity(current) !== identity(info) ||
         current.size < info.size ||
         (current.size === info.size && current.mtimeNs !== info.mtimeNs)
       )
         fail("SOURCE_CHANGED");
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof HttpException) throw error;
     fail("SOURCE_CHANGED");
   }
 }
@@ -73,9 +76,11 @@ function plan(
     } else if (!available.has(id)) {
       reason = seen.has(id)
         ? "INCOMPLETE_SOURCE"
-        : diagnostics.FILE_UNAVAILABLE || diagnostics.SOURCE_UNAVAILABLE
-          ? "SOURCE_UNREADABLE"
-          : "SOURCE_NOT_FOUND";
+        : diagnostics.OUTSIDE_SOURCE
+          ? "OUTSIDE_SOURCE"
+          : diagnostics.FILE_UNAVAILABLE || diagnostics.SOURCE_UNAVAILABLE
+            ? "SOURCE_UNREADABLE"
+            : "SOURCE_NOT_FOUND";
       if (reason !== "INCOMPLETE_SOURCE") missingSessions++;
     }
     if (reason) {
@@ -117,7 +122,7 @@ export async function replay(
     diagnostics[code] = (diagnostics[code] ?? 0) + 1;
   };
   const prepared = await ingestion.prepare(source, report, target);
-  if (!prepared) fail("SOURCE_UNREADABLE");
+  if (!prepared) fail(diagnostics.OUTSIDE_SOURCE ? "OUTSIDE_SOURCE" : "SOURCE_UNREADABLE");
   const { inputs, index } = prepared;
   const legacy = repo.hasLegacyFacts(agentId);
   // SQLite owns and removes this temporary file. Only normalized records cross the staging boundary.
@@ -160,6 +165,8 @@ export async function replay(
         });
       } catch (error) {
         if (error instanceof Database.SqliteError) throw error;
+        const issue = fileIssue(error);
+        if (issue === "OUTSIDE_SOURCE") fail(issue);
         verify(source.directoryKey, source.directory, [input]);
         fail("SOURCE_UNREADABLE");
       }

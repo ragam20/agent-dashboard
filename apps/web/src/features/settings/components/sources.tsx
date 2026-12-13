@@ -1,3 +1,4 @@
+import { isLocalRequestRequired, localRequestRequired } from "@/lib/mutation-api";
 import { useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
@@ -144,7 +145,9 @@ export function Sources({
             ? "Saved directory · Check unavailable"
             : checkingDirectories && access.length
               ? "Saved directory · Rechecking"
-              : (onboarding ? "" : "Saved directory · ") + statusLabels[saved.status];
+              : outside
+                ? "Saved directory · Check location"
+                : (onboarding ? "" : "Saved directory · ") + statusLabels[saved.status];
         return (
           <fieldset
             key={source.agentId}
@@ -236,8 +239,10 @@ export function Sources({
         (!errors?.details.length ||
           errors.details.some(({ field }) => !/^sources\.\d+\.directory$/.test(field))) && (
           <p className="form-error" role="alert">
-            {errors?.message ??
-              "Could not save sources. Check that Agent Monitor is running and try again."}
+            {isLocalRequestRequired(mutation.error)
+              ? localRequestRequired
+              : (errors?.message ??
+                "Could not save sources. Check that Agent Monitor is running and try again.")}
           </p>
         )}
       <div className="flex flex-wrap items-center justify-end gap-3">

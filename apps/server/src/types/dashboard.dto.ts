@@ -4,7 +4,7 @@ import { agentIds } from "./onboarding.dto.ts";
 export const statuses = ["Running", "Idle", "Unknown"] as const;
 const many = (schema: z.ZodType<string>) =>
   z
-    .union([schema, z.array(schema)])
+    .union([schema, z.array(schema).min(1)])
     .transform((value) => [...new Set(Array.isArray(value) ? value : [value])])
     .default([]);
 const id = z.union([z.uuid(), z.literal("unknown")]);
@@ -12,6 +12,7 @@ const name = z.string().min(1).max(200);
 const zone = z
   .string()
   .min(1)
+  .max(128)
   .refine((value) => {
     if (/^[+-]/.test(value)) return false;
     try {
@@ -21,7 +22,7 @@ const zone = z
       return false;
     }
   }, "Invalid time zone");
-export const profile = z.object({ agent: z.enum(agentIds).optional() });
+export const profile = z.strictObject({ agent: z.enum(agentIds).optional() });
 export const globalQuery = profile
   .extend({
     range: z.enum(["today", "last7", "last30", "month", "all", "custom"]).default("last7"),

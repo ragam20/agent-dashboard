@@ -1,4 +1,4 @@
-import { closeSync, openSync } from "node:fs";
+import { closeSync, openSync, realpathSync } from "node:fs";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { prepareDatabasePaths } from "./paths.ts";
@@ -9,7 +9,7 @@ export function openDatabase() {
   // SQLite uses the database file's permissions for new WAL and SHM files.
   closeSync(openSync(paths.database, "a", 0o600));
 
-  const client = new Database(paths.database);
+  const client = new Database(realpathSync(paths.database));
   try {
     client.pragma("foreign_keys = ON");
     client.pragma("busy_timeout = 5000");

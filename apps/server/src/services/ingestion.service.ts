@@ -13,7 +13,7 @@ import { adapters, type SourceIndex } from "./ingestion/adapters.ts";
 import { ClaudeIndex, owner } from "./ingestion/claude.ts";
 import { CodexIndex } from "./ingestion/codex.ts";
 import { LegacyFacts } from "./ingestion/legacy-facts.ts";
-import { discover } from "./ingestion/files.ts";
+import { discover, fileIssue } from "./ingestion/files.ts";
 import {
   identity,
   inspect,
@@ -74,7 +74,7 @@ export class IngestionService {
       if (sources.length && totals.failures === 0) this.repository.completeImport(sources);
       return { sources: sources.length, ...totals, ...rejectedEvents(diagnostics), diagnostics };
     } catch {
-      throw new HttpException(500, "IMPORT_FAILED");
+      throw new HttpException(500, "Could not import session history", "IMPORT_FAILED");
     } finally {
       this.syncing = undefined;
     }
@@ -109,8 +109,8 @@ export class IngestionService {
         totals.files++;
         totals.sessions += result.sessions;
         totals.events += result.events;
-      } catch {
-        report("FILE_UNAVAILABLE");
+      } catch (error) {
+        report(fileIssue(error));
       }
     }
   }
@@ -136,8 +136,8 @@ export class IngestionService {
             fresh ? undefined : this.repository.checkpoint(source.id, path),
           ),
         );
-      } catch {
-        report("FILE_UNAVAILABLE");
+      } catch (error) {
+        report(fileIssue(error));
       }
     }
     const index = new Adapter();
@@ -271,7 +271,7 @@ export class IngestionService {
     const starts = new Map<number, ParsedRecord>();
     let order = 0;
     const end = await scan(
-      source.directoryKey,
+      source,
       input,
       from,
       (row, offset) => {

@@ -1,3 +1,4 @@
+import { isLocalRequestRequired } from "@/lib/mutation-api";
 import { useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
@@ -8,7 +9,8 @@ import { runIngestion } from "../api/run-ingestion";
 
 function classifyError(error: Error | null) {
   if (!error) return null;
-  if (!isAxiosError(error) || !error.response) return "unknown";
+  if (isLocalRequestRequired(error)) return "local-request";
+  if (!isAxiosError(error) || !error.response || error.response.status === 502) return "unknown";
   return error.response.status === 409 ? "conflict" : "failed";
 }
 
@@ -59,13 +61,15 @@ export function useIngestion() {
       ? "Sync already running"
       : failure === "unknown"
         ? operation + " result unknown"
-        : failed
-          ? operation + " failed"
-          : warning
-            ? operation + " completed with warnings"
-            : result?.sources
-              ? operation + " complete"
-              : "Manage imports";
+        : failure === "local-request"
+          ? operation + " request denied"
+          : failed
+            ? operation + " failed"
+            : warning
+              ? operation + " completed with warnings"
+              : result?.sources
+                ? operation + " complete"
+                : "Manage imports";
 
   return {
     run,

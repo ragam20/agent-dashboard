@@ -12,6 +12,7 @@ import {
   notExists,
   type SQL,
 } from "drizzle-orm";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import {
   sessions as s,
   projects as p,
@@ -34,6 +35,14 @@ export const tokenFields = {
   cacheWriteTokens: u.cacheWriteTokens,
   reasoningTokens: u.reasoningTokens,
 };
+export function factPeriod(occurredAt: SQLiteColumn, bounds: Period, includeUnplaced = true) {
+  if (!bounds) return;
+  const window = and(
+    gte(occurredAt, Math.max(0, bounds.start)),
+    lt(occurredAt, Math.max(0, bounds.end)),
+  );
+  return includeUnplaced ? or(isNull(occurredAt), window) : window;
+}
 type TimelineRow = Usage & {
   id: string;
   type: typeof e.$inferSelect.eventType | "token_usage";
@@ -65,6 +74,10 @@ export class SessionRepository {
     );
   }
   read(agent: string | undefined, bounds: Period, id?: string) {
+    return { ...this.history(agent, id), ...this.facts(agent, bounds, id) };
+  }
+
+  protected history(agent: string | undefined, id?: string, includeDirectory = false) {
     const db = this.db;
     const scope = (table: typeof e | typeof u) =>
       and(agent ? eq(table.agentId, agent) : undefined, id ? eq(table.sessionId, id) : undefined);
@@ -74,6 +87,7 @@ export class SessionRepository {
         id: s.id,
         externalId: s.externalSessionId,
         agentId: s.agentId,
+        ...(includeDirectory && { directory: s.workingDirectory }),
         startedAt: s.startedAt,
         lastActivityAt: s.lastActivityAt,
         project: { id: p.id, name: p.name, directory: p.workingDirectory },
@@ -101,6 +115,7 @@ export class SessionRepository {
     const turns = db
       .select({
         id: t.id,
+        externalId: t.externalTurnId,
         sessionId: t.sessionId,
         startedAt: t.startedAt,
         endedAt: t.endedAt,
@@ -116,22 +131,12 @@ export class SessionRepository {
       .all();
     const models = this.models(agent);
     const hasHistory = !!sessions.length || !!db.select({ id: s.id }).from(s).limit(1).get();
-    return { sessions, turns, models, hasHistory, ...this.facts(agent, bounds, id) };
+    return { sessions, turns, models, hasHistory };
   }
   facts(agent: string | undefined, bounds: Period, id?: string) {
     const db = this.db;
     const scope = (table: typeof e | typeof u) =>
       and(agent ? eq(table.agentId, agent) : undefined, id ? eq(table.sessionId, id) : undefined);
-    const inPeriod = (table: typeof e | typeof u) =>
-      bounds
-        ? or(
-            isNull(table.occurredAt),
-            and(
-              gte(table.occurredAt, Math.max(0, bounds.start)),
-              lt(table.occurredAt, Math.max(0, bounds.end)),
-            ),
-          )
-        : undefined;
     // Group repeated activities before transferring them out of SQLite. Keep
     // missing times separate, and retain both edges for All time and sorting.
     const callName = sql<
@@ -150,11 +155,12 @@ export class SessionRepository {
         tool: callName,
       })
       .from(e)
-      .where(and(scope(e), inPeriod(e)))
+      .where(and(scope(e), factPeriod(e.occurredAt, bounds)))
       .groupBy(e.sessionId, e.turnId, e.modelId, e.reasoningEffort, callName, isNull(e.occurredAt))
       .all();
     const usage = db
       .select({
+        id: u.id,
         sessionId: u.sessionId,
         turnId: u.turnId,
         at: u.occurredAt,
@@ -163,7 +169,7 @@ export class SessionRepository {
         ...tokenFields,
       })
       .from(u)
-      .where(and(scope(u), inPeriod(u), this.validUsage()))
+      .where(and(scope(u), factPeriod(u.occurredAt, bounds), this.validUsage()))
       .all();
     return { events, usage };
   }

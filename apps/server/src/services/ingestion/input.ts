@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import type { BigIntStats } from "node:fs";
-import { stat } from "node:fs/promises";
+import { stat, type FileHandle } from "node:fs/promises";
 import type { AgentSource, IngestionCheckpoint } from "../../db/index.ts";
 import type { Diagnostics, Row } from "../../types/ingestion.ts";
-import { lines, openSourceFile } from "./files.ts";
+import { lines, openSourceFile, verifySourceLink, verifySourcePath } from "./files.ts";
 import { object } from "./metadata.ts";
-import { marker, project, type Observation } from "./resume.ts";
+import { matchesMarker, project, type Observation } from "./resume.ts";
 
 export const version = 6n;
 export type Input = {
@@ -36,13 +36,11 @@ export function invalidMarker(bytes: Buffer | null) {
   return "invalid:" + (bytes ? createHash("sha256").update(bytes).digest("hex") : "oversized");
 }
 
-async function verifyBoundary(root: string, path: string, checkpoint: IngestionCheckpoint) {
+async function verifyBoundary(handle: FileHandle, checkpoint: IngestionCheckpoint) {
   const resume = checkpoint.resume!;
   const end = checkpoint.byteOffset;
   const start = BigInt(resume.start);
   if (start >= end) return;
-  const { file } = await openSourceFile(path, root);
-  await using handle = file;
   // A longer rewrite can leave an identical token snapshot at the old boundary.
   // Verify the first session-bearing record before reusing that session's cursor.
   if (resume.anchor) {
@@ -50,7 +48,7 @@ async function verifyBoundary(root: string, path: string, checkpoint: IngestionC
     if (anchor > start) return;
     for await (const line of lines(handle, anchor, end)) {
       try {
-        if (marker(decode(line.bytes)) !== resume.anchor.marker) return;
+        if (!matchesMarker(decode(line.bytes), resume.anchor.marker)) return;
       } catch {
         return;
       }
@@ -70,10 +68,10 @@ async function verifyBoundary(root: string, path: string, checkpoint: IngestionC
   for await (const line of lines(handle, start, end)) {
     if (line.next !== end) return;
     try {
-      const actual = resume.boundary.startsWith("invalid:")
-        ? invalidMarker(line.bytes)
-        : marker(decode(line.bytes));
-      if (actual === resume.boundary) return "verified";
+      const matched = resume.boundary.startsWith("invalid:")
+        ? invalidMarker(line.bytes) === resume.boundary
+        : matchesMarker(decode(line.bytes), resume.boundary);
+      if (matched) return "verified";
     } catch {
       return;
     }
@@ -85,7 +83,8 @@ export async function inspect(
   path: string,
   previous?: IngestionCheckpoint,
 ): Promise<Input> {
-  const info = await stat(path, { bigint: true });
+  const { file, info } = await openSourceFile(path, source);
+  await using handle = file;
   const saved = previous?.resume;
   const state = previous?.parserState;
   const cursor = saved?.cursor;
@@ -113,7 +112,8 @@ export async function inspect(
     compatible &&
     info.size > previous.fileSize &&
     info.mtimeNs >= BigInt(saved.modified) &&
-    (await verifyBoundary(source.directoryKey, path, previous));
+    (await verifyBoundary(handle, previous));
+  if (append) verifySourceLink(await handle.stat({ bigint: true }));
   const resume = unchanged || (!!saved?.anchor && canAppend && append === "verified");
   const input: Input = {
     path,
@@ -126,7 +126,7 @@ export async function inspect(
   };
   if (!unchanged) {
     await scan(
-      source.directoryKey,
+      source,
       input,
       resume ? previous!.byteOffset : 0n,
       (row) => {
@@ -140,7 +140,7 @@ export async function inspect(
 }
 
 export async function scan(
-  root: string,
+  source: AgentSource,
   input: Input,
   start: bigint,
   visit: (row: Row, offset: bigint) => void,
@@ -148,10 +148,11 @@ export async function scan(
   afterLine?: () => void,
 ) {
   const { path, info } = input;
-  const { file } = await openSourceFile(path, root);
+  const { file } = await openSourceFile(path, source);
   await using handle = file;
   const verify = async () => {
     const current = await handle.stat({ bigint: true });
+    verifySourceLink(current);
     if (
       identity(current) !== identity(info) ||
       current.size < info.size ||
@@ -171,5 +172,9 @@ export async function scan(
     offset = line.next;
   }
   await verify();
+  await verifySourcePath(path, source);
+  const current = await stat(path, { bigint: true });
+  verifySourceLink(current);
+  if (identity(current) !== identity(info)) throw new Error("FILE_UNAVAILABLE");
   return offset;
 }

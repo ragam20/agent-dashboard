@@ -1,17 +1,36 @@
 import type { History } from "../../repositories/session.repository.ts";
 import type { DashboardQuery } from "../../types/dashboard.dto.ts";
+import type { SessionQuery } from "../../types/session.dto.ts";
 import { sessionStatus, type Lifecycle } from "./session-status.ts";
 import { Tokens } from "./metrics.ts";
 import type { Period } from "./period.ts";
 
 const matches = (values: string[], value: string | null) =>
   !values.length || values.includes(value ?? "unknown");
-export function filterHistory(
-  history: History,
+
+export function matchesSession(
+  session: { externalId: string; projectId: string | null; status: string | null },
+  q: DashboardQuery,
+  search: string,
+) {
+  return (
+    matches(q.status, session.status) &&
+    matches(q.project, session.projectId) &&
+    session.externalId.toLowerCase().includes(search)
+  );
+}
+
+type EventFact = Omit<History["events"][number], "at" | "first"> & {
+  at: number | null;
+  first: number | null;
+};
+export function filterHistory<Event extends EventFact>(
+  history: Omit<History, "events"> & { events: Event[] },
   q: DashboardQuery,
   bounds: Period,
   now: number,
   query = "",
+  onEvent?: (event: Event) => void,
 ) {
   const sessions = withStatus(history, now);
   const running = sessions
@@ -20,12 +39,7 @@ export function filterHistory(
   const search = query.toLowerCase();
   const candidates = new Map(
     sessions
-      .filter(
-        (s) =>
-          matches(q.status, s.status) &&
-          matches(q.project, s.project?.id ?? null) &&
-          s.externalId.toLowerCase().includes(search),
-      )
+      .filter((s) => matchesSession({ ...s, projectId: s.project?.id ?? null }, q, search))
       .map((s) => [s.id, s]),
   );
   const models = new Map(history.models.map((model) => [model.id, model]));
@@ -87,7 +101,7 @@ export function filterHistory(
         include(turn.sessionId, turn.id, turn.startedAt);
       if (turn.endedAt !== null) include(turn.sessionId, turn.id, turn.endedAt);
     }
-  function fact(record: History["events"][number] | History["usage"][number]) {
+  function fact(record: EventFact | History["usage"][number]) {
     if (!matches(q.model, record.modelId) || !matches(q.effort, record.effort)) return;
     const row = include(record.sessionId, record.turnId, record.at);
     if (row && record.modelId) row.models.add(models.get(record.modelId)?.name ?? "Unknown");
@@ -96,6 +110,7 @@ export function filterHistory(
   for (const event of history.events) {
     const row = fact(event);
     if (row) {
+      onEvent?.(event);
       row.toolCalls += event.calls;
       if (event.calls) tools.set(event.tool, (tools.get(event.tool) ?? 0) + event.calls);
       if (row.session.agentId === "codex") errors += event.errors;
@@ -113,6 +128,22 @@ export function filterHistory(
 }
 export type Summary =
   ReturnType<typeof filterHistory>["rows"] extends Map<string, infer R> ? R : never;
+
+export function sortSessionSummaries(
+  rows: Iterable<Summary>,
+  q: Pick<SessionQuery, "sort" | "order">,
+) {
+  const value = (row: Summary) =>
+    q.sort === "tokens" ? row.tokens.total : q.sort === "turns" ? row.turns.size : row.last;
+  return [...rows].sort((a, b) => {
+    const x = value(a),
+      y = value(b);
+    if (x === y) return a.session.id.localeCompare(b.session.id);
+    if (x === null) return 1;
+    if (y === null) return -1;
+    return (x < y ? -1 : 1) * (q.order === "asc" ? 1 : -1);
+  });
+}
 
 export function withStatus<T extends { id: string; lastActivityAt: number | null }>(
   history: {

@@ -1,4 +1,4 @@
-import axios from "axios";
+import { mutationApi } from "@/lib/mutation-api";
 import { z } from "zod";
 import {
   diagnosticLabels,
@@ -29,7 +29,7 @@ const responseSchema = z.object({
 export async function runIngestion(
   action: "import" | "rescan" = "import",
 ): Promise<IngestionResult> {
-  const { data } = await axios.post<ApiResponse<IngestionResult>>(
+  const { data } = await mutationApi.post<ApiResponse<IngestionResult>>(
     action === "rescan" ? "/api/sync/rescan" : "/api/ingestion",
   );
   const response = responseSchema.safeParse(data);

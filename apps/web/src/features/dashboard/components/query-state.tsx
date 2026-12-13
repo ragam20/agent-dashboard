@@ -1,3 +1,4 @@
+import { isLocalRequestRequired, localRequestRequired } from "@/lib/mutation-api";
 import { isAxiosError } from "axios";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { AlertTriangle, LoaderCircle } from "lucide-react";
@@ -75,9 +76,13 @@ export function QueryState({
     return (
       <div role="alert" className="panel flex flex-wrap items-center gap-3">
         <AlertTriangle className="text-[var(--warning)]" size={18} />
-        {query.data
-          ? "Refresh failed. Showing the last available data."
-          : "Couldn’t load dashboard data."}
+        {isLocalRequestRequired(query.error)
+          ? localRequestRequired
+          : status === undefined || status === 502
+            ? "Couldn’t reach Agent Monitor. Check that the local server is running."
+            : query.data
+              ? "Refresh failed. Showing the last available data."
+              : "Couldn’t load dashboard data."}
         <Button variant="outline" onClick={() => void query.refetch()}>
           Retry
         </Button>

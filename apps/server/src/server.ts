@@ -5,13 +5,15 @@ import { createApp } from "./app.ts";
 import { env } from "./config/env.ts";
 import { closeDatabase, initializeDatabase } from "./db/index.ts";
 import { acquireInstanceLock, InstanceLockError } from "./db/instance-lock.ts";
+import { BackupService } from "./services/backup.service.ts";
 
 async function startServer() {
   await using lock = await acquireInstanceLock();
   try {
     const db = initializeDatabase();
     await using sync = new SyncService(db);
-    const app = createApp(db, sync);
+    await using backup = new BackupService(db);
+    const app = createApp(db, sync, backup);
     await using server = createServer(app);
     server.listen(env.PORT, env.HOST);
     await once(server, "listening");
