@@ -1,3 +1,16 @@
+/**
+ * Release flow
+ *
+ * 1. Run from the repo root with `pnpm pack:cli`, `pnpm pack:linux`,
+ *    or `pnpm release:prepare` to build both artifacts.
+ * 2. Check the build environment and archive the clean Git commit.
+ * 3. Install dependencies from the lockfile and build the web and server apps.
+ * 4. Stage the CLI, compiled apps, SQLite migrations, and license files.
+ *    Validate the staged files and check that the native SQLite binding loads.
+ * 5. Create the npm tarball, the standalone Linux executable, or both.
+ * 6. Write checksums, build metadata, and release notes, then print the output path.
+ */
+
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {

@@ -1,3 +1,9 @@
+/**
+ * Startup flow for the Linux executable.
+ * Verify and extract embedded files into a private temporary cache directory.
+ * Run the shared CLI with the original arguments, then remove the extracted files.
+ */
+
 const fs = require("node:fs");
 const path = require("node:path");
 const { homedir } = require("node:os");

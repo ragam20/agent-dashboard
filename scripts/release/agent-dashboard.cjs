@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+/**
+ * CLI entry point for the npm package and the Linux executable.
+ * Handle `--help` and `--version` before checking Node.js and the compiled base path.
+ * With no arguments, start the production server and request shutdown on SIGINT or SIGTERM.
+ */
+
 const { resolve } = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { version, agentDashboard } = require("../package.json");
