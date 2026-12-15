@@ -1,3 +1,8 @@
+/**
+ * Production build flow for `pnpm build` and release packaging.
+ * Normalize and validate VITE_BASE_PATH, then build the web app before the server.
+ */
+
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
