@@ -2,6 +2,67 @@
 
 Agent Monitor is a local dashboard for Codex, Claude Code, Grok, and Gemini. It imports session history, tracks token usage and estimated costs, and shows provider quotas when available.
 
+## Features
+
+**Overview** shows estimated costs, token trends, and recent sessions. Filter by agent and date, or expand **Additional metrics** to see running sessions, cache savings, and top projects.
+
+![Overview showing estimated cost, total tokens, daily usage by agent, and recent sessions](docs/screenshots/overview.png)
+
+Expand a feature to see its screenshot. All screenshots use sample data.
+
+<details>
+<summary><strong>Providers</strong> — Check active CLI accounts, remaining quotas, and reset times when available.</summary>
+
+![Provider profiles with examples of session and weekly limits](docs/screenshots/providers.png)
+
+</details>
+
+<details>
+<summary><strong>Sessions</strong> — Search and filter sessions, then inspect turns, model changes, tool calls, and child sessions.</summary>
+
+![Session list with filters, status, turns, tokens, and estimated cost](docs/screenshots/sessions.png)
+
+</details>
+
+<details>
+<summary><strong>Analytics</strong> — Compare token usage, cache savings, estimated API costs, and activity across agents.</summary>
+
+![Token usage trends and breakdown by input, output, cache reads, and cache writes](docs/screenshots/analytics-token.png)
+
+</details>
+
+<details>
+<summary><strong>Projects</strong> — Compare usage by working directory and open a project’s sessions.</summary>
+
+![Projects with contributing agents, session counts, tokens, estimated costs, and last activity](docs/screenshots/projects.png)
+
+</details>
+
+<details>
+<summary><strong>Models and pricing</strong> — Compare models and set rates per million tokens for historical cost estimates.</summary>
+
+![Model usage, estimated costs, pricing coverage, and pricing controls](docs/screenshots/models.png)
+
+</details>
+
+<details>
+<summary><strong>Settings</strong> — Manage automatic sync, rescan local history, and reimport excluded sessions.</summary>
+
+You can also export filtered records to CSV, back up SQLite, disconnect providers, or reset the dashboard.
+
+![Agent sources, sync status, import counts, and manual rescan controls](docs/screenshots/settings.png)
+
+</details>
+
+<details>
+<summary><strong>CLI</strong> — Run <code>agent-dashboard providers</code> to check accounts and quotas without starting the dashboard.</summary>
+
+![Terminal output listing four providers, remaining allowances, and reset times](docs/screenshots/cli-providers.png)
+
+</details>
+
+[Browse all screenshots](docs/screenshots/) · [Read the feature documentation](FEATURE_DOCUMENTATION.md)
+
 ## How to install on Linux
 
 Install Git, Node.js **26.x**, and pnpm **12.29.0**. Check the versions in your terminal with `git --version`, `node --version`, and `pnpm --version`.
