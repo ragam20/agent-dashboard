@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { accessSync, constants, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -5,14 +6,16 @@ import { ZodError } from "zod";
 import { automaticDirectories, canonical, resolveDatabasePaths } from "../db/paths.ts";
 import { HttpException } from "../exceptions/http.exception.ts";
 import type { OnboardingRepository } from "../repositories/onboarding.repository.ts";
+import type { BackupService } from "./backup.service.ts";
+import type { SyncService } from "./sync.service.ts";
 import {
   agentIds,
   type OnboardingDto,
+  type ResetRequest,
   type SourceInput,
   type SourceStatus,
 } from "../types/onboarding.dto.ts";
-
-const names = { codex: "Codex", "claude-code": "Claude Code" };
+import { catalog } from "../types/agent-catalog.ts";
 
 function directoryStatus(directory: string): SourceStatus {
   try {
@@ -45,19 +48,48 @@ function overlapsStorage(directory: string, storage: string): boolean {
 export class OnboardingService {
   private readonly repository: OnboardingRepository;
 
-  private readonly onSaved: () => void;
+  private readonly sync: SyncService;
+  private readonly backup: BackupService;
+  private resetConfirmation?: string;
 
-  constructor(repository: OnboardingRepository, onSaved: () => void) {
-    this.onSaved = onSaved;
+  constructor(repository: OnboardingRepository, sync: SyncService, backup: BackupService) {
+    this.sync = sync;
+    this.backup = backup;
     this.repository = repository;
   }
 
+  issueResetConfirmation() {
+    if (this.repository.settings().onboardingCompletedAt === null)
+      throw new HttpException(409, "Complete onboarding first");
+    this.resetConfirmation = randomUUID();
+    return { confirmation: this.resetConfirmation };
+  }
+
+  reset(request: ResetRequest) {
+    return this.sync.write(() => {
+      const { scope } = request;
+      if (scope === "factory" && request.confirmation !== this.resetConfirmation)
+        throw new HttpException(409, "Reset code no longer valid", "RESET_CONFIRMATION_INVALID");
+      if (this.repository.settings().onboardingCompletedAt === null)
+        throw new HttpException(409, "Complete onboarding first");
+      if (this.backup.running)
+        throw new HttpException(409, "A backup is already running", "BACKUP_IN_PROGRESS");
+      this.repository.reset(scope);
+      if (scope === "factory") {
+        this.resetConfirmation = undefined;
+        this.sync.refresh();
+      }
+      return { scope };
+    });
+  }
+
   getConfiguration(): OnboardingDto {
+    const settings = this.repository.settings();
     const saved = this.repository.findSources();
     const defaults = automaticDirectories();
     return {
-      completed: this.repository.isComplete(),
-      historyImportPending: this.repository.historyImportPending(),
+      completed: settings.onboardingCompletedAt !== null,
+      historyImportPending: settings.historyImportPending,
       sources: agentIds.map((agentId) => {
         const automatic = defaults[agentId];
         const source = saved.find((row) => row.agentId === agentId);
@@ -65,11 +97,16 @@ export class OnboardingService {
         const status = directoryStatus(directory);
         return {
           agentId,
-          name: names[agentId],
+          name: catalog[agentId].name,
+          hasHistory: this.repository.hasHistory(agentId),
           directory,
           automaticDirectory: automatic,
           discoveryType: source?.discoveryType ?? "automatic",
-          enabled: source?.enabled ?? status === "detected",
+          enabled:
+            source?.enabled ??
+            (settings.onboardingCompletedAt === null &&
+              settings.autoEnableSources &&
+              status === "detected"),
           status,
         };
       }),
@@ -78,7 +115,8 @@ export class OnboardingService {
 
   saveConfiguration(inputs: SourceInput[], completing: boolean): OnboardingDto {
     const conflict = completing ? "Onboarding is already complete" : "Complete onboarding first";
-    if (this.repository.isComplete() === completing) throw new HttpException(409, conflict);
+    if ((this.repository.settings().onboardingCompletedAt !== null) === completing)
+      throw new HttpException(409, conflict);
 
     const storage = resolveDatabasePaths().dataDir;
     const defaults = automaticDirectories();
@@ -115,7 +153,7 @@ export class OnboardingService {
     });
     if (issues.length) throw new ZodError(issues);
     if (!this.repository.saveSources(sources, completing)) throw new HttpException(409, conflict);
-    this.onSaved();
+    this.sync.refresh();
     return this.getConfiguration();
   }
 }

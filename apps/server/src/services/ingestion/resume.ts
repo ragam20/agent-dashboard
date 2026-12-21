@@ -55,6 +55,7 @@ export const resumeSchema = z.strictObject({
   anchor: z.strictObject({ offset: z.string().regex(/^\d+$/), marker: id }).nullable(),
   observations: z.array(observation),
   cursor: z.discriminatedUnion("agentId", [
+    z.strictObject({ agentId: z.literal("grok") }),
     z.strictObject({
       agentId: z.literal("codex"),
       owned: z.boolean(),
@@ -112,7 +113,7 @@ export function project(agent: string, row: Row): Observation | undefined {
           },
         };
     }
-  } else if (row.type === "assistant") {
+  } else if (agent === "claude-code" && row.type === "assistant") {
     const msg = object(row.message);
     const requestId = identifier(row.requestId),
       id = identifier(msg.id);
@@ -151,6 +152,18 @@ export function project(agent: string, row: Row): Observation | undefined {
 
 // Fingerprint the selected metadata without persisting the source record.
 function markerMetadata(row: Row) {
+  if (row.params && typeof row.params === "object") {
+    const params = row.params as Row;
+    const meta = params._meta as Row | undefined;
+    const update = params.update as Row | undefined;
+    return JSON.stringify([
+      identifier(params.sessionId),
+      identifier(meta?.eventId),
+      identifier(update?.sessionUpdate),
+      row.timestamp,
+      update?.usage,
+    ]);
+  }
   const data = (row.payload ?? row.message ?? {}) as Row;
   const total = (data.info as Row | undefined)?.total_token_usage as Row | undefined;
   const count = (value: unknown) => (Number.isSafeInteger(value) ? value : null);

@@ -2,6 +2,7 @@ import { isLocalRequestRequired, localRequestRequired } from "@/lib/mutation-api
 import { useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
+import { catalog } from "@/types/agent";
 import { AgentBadge } from "@/components/dashboard";
 import { Button } from "@/components/ui/button";
 import { syncKey, type SyncSource } from "@/features/ingestion/api/get-sync-status";
@@ -157,6 +158,9 @@ export function Sources({
             <legend className="sr-only">{source.name}</legend>
             <div className="flex flex-wrap items-center gap-2">
               <AgentBadge id={source.agentId} />
+              {catalog[source.agentId].detail && (
+                <span className="muted text-xs">{catalog[source.agentId].detail}</span>
+              )}
               <span
                 className={
                   status === "detected" && !directoryCheckFailed && !access.length
@@ -221,7 +225,7 @@ export function Sources({
                 )}
                 {showAccessHint && (
                   <p className="muted">
-                    Check access to subfolders and JSONL files. Rescan after restoring access.
+                    Check access to subfolders and history files. Rescan after restoring access.
                   </p>
                 )}
                 {guidance && source.enabled && (

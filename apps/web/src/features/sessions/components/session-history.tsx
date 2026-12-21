@@ -20,7 +20,7 @@ import { DashboardTable, Empty, Panel } from "@/components/dashboard";
 import { TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { QueryState } from "@/features/dashboard/components/query-state";
 import type { SessionDetail, SessionList, TimelineItem } from "@/types/session";
-import { activityTime } from "@/lib/formatters";
+import { activityTime, timeZone } from "@/lib/formatters";
 import { useSessionTimeline } from "../hooks/use-session-timeline";
 import { useSessionTurns } from "../hooks/use-session-turns";
 import { TokenDetails, Reference, Total } from "./session-summary";
@@ -133,10 +133,15 @@ function EventRow({ item, models }: { item: TimelineItem; models: boolean }) {
             models && <span>Turn · Unknown</span>
           )}
         </div>
-        {item.tokens && <TokenDetails tokens={item.tokens} />}
+        {item.tokens && (
+          <details>
+            <summary className="text-link text-xs">Token breakdown</summary>
+            <TokenDetails tokens={item.tokens} />
+          </details>
+        )}
         {item.relatedSession && <Reference session={item.relatedSession} />}
       </div>
-      <time className="muted text-xs">
+      <time className="muted mono">
         {item.occurredAt === null ? "Unknown time" : activityTime(item.occurredAt)}
       </time>
     </li>
@@ -201,9 +206,9 @@ function Turns({ id }: { id: string }) {
               title="Turns"
               headers={[
                 "Turn ID",
-                "Started",
-                "Ended",
-                "Duration",
+                "Started (" + timeZone + ")",
+                "Ended (" + timeZone + ")",
+                "#Duration",
                 "Outcome",
                 "Models",
                 "Reasoning effort",
@@ -217,9 +222,9 @@ function Turns({ id }: { id: string }) {
                   <TableHead scope="row" className="mono">
                     {turn.externalId ?? turn.id}
                   </TableHead>
-                  <TableCell>{activityTime(turn.startedAt)}</TableCell>
-                  <TableCell>{activityTime(turn.endedAt)}</TableCell>
-                  <TableCell>
+                  <TableCell className="mono">{activityTime(turn.startedAt)}</TableCell>
+                  <TableCell className="mono">{activityTime(turn.endedAt)}</TableCell>
+                  <TableCell className="numeric mono">
                     {turn.durationMs === null ? "N/A" : turn.durationMs.toLocaleString() + " ms"}
                   </TableCell>
                   <TableCell className="capitalize">{turn.outcome ?? "Unknown"}</TableCell>

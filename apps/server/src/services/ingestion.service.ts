@@ -12,6 +12,8 @@ import type {
 import { adapters, type SourceIndex } from "./ingestion/adapters.ts";
 import { ClaudeIndex, owner } from "./ingestion/claude.ts";
 import { CodexIndex } from "./ingestion/codex.ts";
+import { GeminiIndex } from "./ingestion/gemini.ts";
+import { GrokIndex } from "./ingestion/grok.ts";
 import { LegacyFacts } from "./ingestion/legacy-facts.ts";
 import { discover, fileIssue } from "./ingestion/files.ts";
 import {
@@ -127,7 +129,7 @@ export class IngestionService {
     if (!root) return report("SOURCE_UNAVAILABLE");
     if (root !== source.directoryKey) return report("OUTSIDE_SOURCE");
     const inputs: Input[] = [];
-    for await (const path of discover(root, report)) {
+    for await (const path of discover(root, source.agentId, report)) {
       try {
         inputs.push(
           await inspect(
@@ -165,8 +167,10 @@ export class IngestionService {
         if (turn) thread.turns.add(turn);
       }
     }
-    for (const input of inputs) {
-      for (const value of input.observations) index.observe(input.path, value);
+    if ("observe" in index) {
+      for (const input of inputs) {
+        for (const value of input.observations) index.observe?.(input.path, value);
+      }
     }
     return { inputs, index };
   }
@@ -207,6 +211,46 @@ export class IngestionService {
       }
       report(code);
     };
+    if (index instanceof GeminiIndex) {
+      if (input.unchanged) return { sessions: 0, events: 0 };
+      const records = await index.read(source, path, input.snapshotId!, recordDiagnostic);
+      if (stage) {
+        records.forEach(stage.append);
+        stage.finish({});
+        return { sessions: 0, events: 0 };
+      }
+      const now = Date.now();
+      try {
+        return this.repository.commit(
+          source,
+          records,
+          {
+            agentSourceId: source.id,
+            filePath: path,
+            filePathKey: path,
+            fileIdentity: input.snapshotId,
+            generation: (previous?.generation ?? 0n) + 1n,
+            byteOffset: 0n,
+            fileSize: info.size,
+            lastModifiedAt: Number(info.mtimeMs),
+            parserVersion: version,
+            lastAttemptAt: now,
+            lastSyncedAt: now,
+            diagnostics,
+          },
+          previous,
+          recordDiagnostic,
+          {},
+        );
+      } catch {
+        report("WRITE_FAILED");
+        return null;
+      }
+    }
+    if (index instanceof GrokIndex) {
+      if (input.unchanged) return { sessions: 0, events: 0 };
+      await index.loadSummary(source, path);
+    }
     if (
       input.unchanged &&
       source.agentId === "claude-code" &&

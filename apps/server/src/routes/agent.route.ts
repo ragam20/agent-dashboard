@@ -6,5 +6,7 @@ export function agentRoutes(controller: IAgentController): Router {
   const router = Router();
   router.get("/", apiRequest(controller.getAgents));
   router.get("/:id", apiRequest(controller.getAgentById));
+  router.post("/:id/profile/check", apiRequest(controller.checkProfile));
+  router.post("/:id/profile/connect", apiRequest(controller.connectProfile));
   return router;
 }

@@ -28,6 +28,7 @@ const context = {
 };
 const state = z.discriminatedUnion("agentId", [
   z.strictObject({ ...context, agentId: z.literal("claude-code") }),
+  z.strictObject({ ...context, agentId: z.literal("grok") }),
   z.strictObject({
     ...context,
     agentId: z.literal("codex"),

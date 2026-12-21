@@ -21,6 +21,7 @@ function item(row: Summary) {
     turns: row.turns.size,
     lastActivityAt: row.last,
     tokens: String(row.tokens.total),
+    hasUsage: row.tokens.hasKnownUsage,
     partial: row.tokens.partial,
   };
 }

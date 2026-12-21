@@ -1,8 +1,9 @@
-type AgentId = "codex" | "claude-code";
+import type { AgentId } from "./agent";
 export type SourceStatus = "detected" | "missing" | "inaccessible" | "not_directory";
 
 export type AgentSource = {
   agentId: AgentId;
+  hasHistory: boolean;
   name: string;
   directory: string;
   automaticDirectory: string;

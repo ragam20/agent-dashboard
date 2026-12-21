@@ -4,7 +4,7 @@ export const diagnosticLabels = {
   FORK_DEFERRED: "Fork history awaiting parent data",
   RELATION_CONFLICT: "Conflicting parent relationships",
   PROJECT_CHANGED: "Working directory changed",
-  INVALID_LINE: "Invalid JSONL records",
+  INVALID_LINE: "Invalid source records",
   UNSUPPORTED_RECORD: "Unsupported records",
   OUTSIDE_SOURCE: "Files outside the allowed directory",
   SOURCE_UNAVAILABLE: "Source unavailable",

@@ -31,7 +31,7 @@ export default function Onboarding({
         <img alt="" src={logo} width={32} />
         {env.VITE_APP_NAME}
       </div>
-      <div className="panel grid min-w-0 gap-6">
+      <div className="standalone grid min-w-0 gap-6">
         <ol className="grid grid-cols-3 gap-2 text-xs font-medium">
           {stages.map((label, index) => (
             <li

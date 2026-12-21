@@ -33,11 +33,21 @@ export function QueryState({
         </Button>
       </div>
     );
-  const cards = mode === "overview" ? 8 : group === "model" ? 2 : group === "token" ? 4 : 3;
+  if (mode === "overview" && query.isPending)
+    return (
+      <div role="status" aria-label="Loading data" className="grid gap-6">
+        <div className="overview-grid">
+          <Skeleton className="h-72" />
+          <Skeleton className="h-72" />
+        </div>
+        <Skeleton className="h-64" />
+      </div>
+    );
+  const cards = group === "model" ? 2 : group === "token" ? 4 : 3;
   if (query.isPending)
     return (
       <div role="status" aria-label="Loading data" className="grid gap-4">
-        {(mode === "overview" || mode === "analytics") && (
+        {mode === "analytics" && (
           <div
             className={
               cards === 2

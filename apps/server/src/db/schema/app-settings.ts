@@ -6,6 +6,7 @@ export const appSettings = sqliteTable(
   "app_settings",
   {
     id: integer("id").$type<1n>().primaryKey().notNull(),
+    autoEnableSources: integer("auto_enable_sources", { mode: "boolean" }).notNull().default(true),
     historyImportPending: integer("history_import_pending", { mode: "boolean" })
       .notNull()
       .default(false),

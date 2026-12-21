@@ -1,6 +1,7 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { agentName } from "@/types/agent";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDashboardFilters } from "@/features/dashboard/hooks/use-dashboard-filters";
@@ -41,7 +42,7 @@ export function Filters({ search = false }: { search?: boolean }) {
   const { labels, options } = useMemo(() => {
     const labels: Record<string, string> = { unknown: "Unknown" };
     for (const model of data?.models ?? [])
-      labels[model.id] = model.name + " · " + (model.agentId === "codex" ? "Codex" : "Claude Code");
+      labels[model.id] = model.name + " · " + agentName(model.agentId);
     for (const project of data?.projects ?? [])
       labels[project.id] = project.name + " · " + project.directory;
     const options: Record<string, [string, string[]]> = {
@@ -68,7 +69,8 @@ export function Filters({ search = false }: { search?: boolean }) {
     if (Object.keys(changes).length) update(changes, true);
   }, [agent, params, options, update, data]);
   const initial = params.get("query") ?? "";
-  return (
+  const count = Object.keys(options).reduce((n, key) => n + params.getAll(key).length, 0);
+  const fields = (
     <>
       {query.isError && (
         <p role="alert" className="form-error">
@@ -78,62 +80,85 @@ export function Filters({ search = false }: { search?: boolean }) {
           </Button>
         </p>
       )}
-      <div className="table-filters">
-        {search && <Search initial={initial} />}
-        {Object.entries(options).map(([key, [title, values]]) => {
-          const selected = params.getAll(key);
-          return (
-            <div key={key} className="field">
-              <span>{title}</span>
-              <Popover>
-                <PopoverTrigger
-                  aria-label={title + " filter"}
-                  className="flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-lg border bg-card px-2.5 text-left font-normal outline-none transition-colors hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 aria-expanded:bg-muted/50"
-                >
-                  <span className="truncate">
-                    {selected.length
-                      ? selected.length + " selected"
-                      : query.isPending
-                        ? "Loading…"
-                        : "All"}
-                  </span>
-                  <ChevronDown size={14} />
-                </PopoverTrigger>
-                <PopoverContent
-                  align="start"
-                  className="grid h-auto max-h-[min(16rem,var(--available-height))] w-max min-w-44 max-w-[calc(100vw-1rem)] gap-1 overflow-x-hidden overflow-y-auto border bg-card p-2 ring-0"
-                >
-                  {values.map((value) => (
-                    <label
-                      key={value}
-                      className="flex min-w-0 cursor-pointer items-start gap-2 rounded px-2 py-1 text-left hover:bg-muted"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(value)}
-                        onChange={(e) =>
-                          update({
-                            [key]: e.target.checked
-                              ? [...selected, value]
-                              : selected.filter((item) => item !== value),
-                          })
-                        }
-                      />
-                      <span className="min-w-0 break-words">
-                        {Object.hasOwn(labels, value) ? labels[value] : value}
-                      </span>
-                    </label>
-                  ))}
-                  {!values.length && <p>No options available</p>}
-                </PopoverContent>
-              </Popover>
-            </div>
-          );
-        })}
-        <Button variant="ghost" onClick={() => update({ ...cleared, query: null })}>
-          Clear filters
-        </Button>
-      </div>
+      {Object.entries(options).map(([key, [title, values]]) => {
+        const selected = params.getAll(key);
+        const choices = (
+          <>
+            {values.map((value) => (
+              <label key={value} className="filter-option">
+                <input
+                  type="checkbox"
+                  checked={selected.includes(value)}
+                  onChange={(e) =>
+                    update({
+                      [key]: e.target.checked
+                        ? [...selected, value]
+                        : selected.filter((item) => item !== value),
+                    })
+                  }
+                />
+                <span className="min-w-0 wrap-anywhere">
+                  {Object.hasOwn(labels, value) ? labels[value] : value}
+                </span>
+              </label>
+            ))}
+            {!values.length && <p>{query.isPending ? "Loading…" : "No options available"}</p>}
+          </>
+        );
+        const value = selected.length
+          ? selected.length + " selected"
+          : query.isPending
+            ? "Loading…"
+            : "All";
+        return search ? (
+          <div key={key} className="field">
+            <span>{title}</span>
+            <Popover>
+              <PopoverTrigger aria-label={title + " filter"} className="filter-trigger">
+                {value}
+                <ChevronDown size={14} />
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                className="max-h-[min(16rem,var(--available-height))] w-max min-w-44 max-w-[calc(100vw-1rem)] gap-1 overflow-y-auto"
+              >
+                {choices}
+              </PopoverContent>
+            </Popover>
+          </div>
+        ) : (
+          <details key={key} className="filter-group">
+            <summary>
+              {title}
+              <span className="muted ml-2 font-normal">{value}</span>
+            </summary>
+            {choices}
+          </details>
+        );
+      })}
+      <Button variant="ghost" onClick={() => update({ ...cleared, query: null })}>
+        Clear filters
+      </Button>
     </>
+  );
+  if (search)
+    return (
+      <div className="table-filters">
+        <Search initial={initial} />
+        {fields}
+      </div>
+    );
+  return (
+    <Popover>
+      <PopoverTrigger render={<Button variant="outline" />}>
+        <SlidersHorizontal /> Filters{count > 0 && " (" + count + ")"}
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        className="max-h-[min(28rem,var(--available-height))] w-80 max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto px-4 py-2"
+      >
+        {fields}
+      </PopoverContent>
+    </Popover>
   );
 }

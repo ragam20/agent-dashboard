@@ -19,6 +19,7 @@ import {
   type Metric,
 } from "@/features/dashboard/components/metric-comparison";
 import { paths } from "@/config/paths";
+import { agentName } from "@/types/agent";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { averageTokens, count, duration, percentage, tokenCount } from "@/lib/formatters";
 import type { AnalyticsData } from "@/types/analytics";
@@ -66,8 +67,7 @@ function Breakdown({ token }: { token: AnalyticsData["token"] }) {
   );
 }
 type Model = AnalyticsData["model"]["models"][number];
-const modelName = (row: Model) =>
-  row.name + " · " + (row.agentId === "codex" ? "Codex" : "Claude Code");
+const modelName = (row: Model) => row.name + " · " + agentName(row.agentId);
 export function AnalyticsGroup({ data, group }: { data: AnalyticsData; group: string }) {
   const { link } = useDashboard();
   const { token, model, cost, activity, comparison, period } = data;
@@ -94,7 +94,7 @@ export function AnalyticsGroup({ data, group }: { data: AnalyticsData; group: st
               <>
                 {activity.errorsPartial && partial}
                 {activity.errors === null || activity.errorsPartial
-                  ? "Claude Code does not report explicit errors."
+                  ? "Only Codex reports explicit errors here."
                   : "Explicit error events only."}
                 {delta("errors")}
               </>
@@ -163,6 +163,7 @@ export function AnalyticsGroup({ data, group }: { data: AnalyticsData; group: st
             <Bars
               items={model.models.map((row) => ({
                 id: row.id ?? row.agentId,
+                agentId: row.agentId,
                 name: modelName(row),
                 value: row.tokens.total,
                 partial: row.tokens.partial,
@@ -219,13 +220,11 @@ export function AnalyticsGroup({ data, group }: { data: AnalyticsData; group: st
             }
           />
         </div>
-        <Panel title="Estimated cost trend">
-          {cost.summary.estimatedCost === null && cost.summary.missingPricing ? (
-            <Empty title="Price not configured" hint={<ConfigurePricing cost={cost.summary} />} />
-          ) : (
-            <Trend period={period} trend={cost.trend} cost />
-          )}
-        </Panel>
+        {cost.summary.estimatedCost === null && cost.summary.missingPricing ? (
+          <Empty title="Price not configured" hint={<ConfigurePricing cost={cost.summary} />} />
+        ) : (
+          <Trend period={period} trend={cost.trend} cost />
+        )}
         <Panel title="Estimated cost by model" table>
           <DashboardTable
             title="Cost by model"
@@ -305,9 +304,7 @@ export function AnalyticsGroup({ data, group }: { data: AnalyticsData; group: st
           }
         />
       </div>
-      <Panel title="Token usage trend">
-        <Trend period={period} trend={token.trend} />
-      </Panel>
+      <Trend period={period} trend={token.trend} />
       <Breakdown token={token} />
     </>
   );

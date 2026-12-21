@@ -1,55 +1,57 @@
 import { MetricComparison, CacheNote, type Metric } from "./metric-comparison";
 import { EstimatedCost, CacheSavings, PricingCoverage, ConfigurePricing } from "@/components/cost";
-import {
-  Activity,
-  DollarSign,
-  PiggyBank,
-  ArrowLeftRight,
-  Database,
-  Layers,
-  SquareTerminal,
-  Wrench,
-} from "lucide-react";
+import { Activity, PiggyBank, ArrowLeftRight, Database, Wrench } from "lucide-react";
 import { Stat } from "@/components/dashboard";
 import { count, percentage, tokenCount } from "@/lib/formatters";
 import type { OverviewData } from "@/types/overview";
 
-export function OverviewMetrics({
-  metrics: m,
-  comparison,
-}: Pick<OverviewData, "metrics" | "comparison">) {
+type Props = Pick<OverviewData, "metrics" | "comparison">;
+
+export function OverviewMetrics({ metrics: m, comparison }: Props) {
+  const delta = (metric: Metric) =>
+    comparison && <MetricComparison metric={metric} comparison={comparison} compact />;
+  const hasTokens = [m.tokens.input, m.tokens.output, m.tokens.cacheRead, m.tokens.cacheWrite].some(
+    (n) => n !== null,
+  );
+  return (
+    <dl className="overview-metrics">
+      <div>
+        <dt>Estimated cost</dt>
+        <dd className="stat-value mono text-primary">
+          <EstimatedCost cost={m.cost} />
+        </dd>
+        <dd className="stat-note">
+          {delta("estimatedCost")}
+          <ConfigurePricing cost={m.cost} />
+        </dd>
+      </div>
+      <div>
+        <dt>Total tokens</dt>
+        <dd className="stat-value mono">{hasTokens ? tokenCount(m.tokens.total) : "N/A"}</dd>
+        <dd className="stat-note">
+          {m.tokens.partial && <span className="partial">Partial</span>}
+          {delta("tokens")}
+        </dd>
+      </div>
+      <div>
+        <dt>Sessions</dt>
+        <dd className="stat-value mono">{count(m.sessions)}</dd>
+        <dd className="stat-note">{delta("sessions")}</dd>
+      </div>
+    </dl>
+  );
+}
+
+export function AdditionalMetrics({ metrics: m, comparison }: Props) {
   const delta = (metric: Metric) =>
     comparison && <MetricComparison metric={metric} comparison={comparison} />;
   return (
-    <div className="stat-grid stat-grid--overview">
+    <div className="stat-grid stat-grid--three">
       <Stat
-        label="Total tokens"
-        value={<span className="break-all">{tokenCount(m.tokens.total)}</span>}
-        icon={Layers}
-        note={
-          <>
-            {m.tokens.partial && <span className="partial">Partial</span>}
-            {delta("tokens")}
-          </>
-        }
-      />
-      <Stat
-        label="Estimated cost"
-        value={<EstimatedCost cost={m.cost} />}
-        icon={DollarSign}
-        note={
-          <div className="flex gap-2 flex-wrap">
-            <PricingCoverage cost={m.cost} />
-            <ConfigurePricing cost={m.cost} />
-            {delta("estimatedCost")}
-          </div>
-        }
-      />
-      <Stat
-        label="Total sessions"
-        note={delta("sessions")}
-        value={count(m.sessions)}
-        icon={SquareTerminal}
+        label="Pricing coverage"
+        icon={PiggyBank}
+        value={<PricingCoverage cost={m.cost} />}
+        note={delta("pricingCoverage")}
       />
       <Stat
         label="Total turns"

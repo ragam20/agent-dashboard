@@ -4,6 +4,7 @@ import { stat, type FileHandle } from "node:fs/promises";
 import type { AgentSource, IngestionCheckpoint } from "../../db/index.ts";
 import type { Diagnostics, Row } from "../../types/ingestion.ts";
 import { lines, openSourceFile, verifySourceLink, verifySourcePath } from "./files.ts";
+import { snapshot } from "./gemini.ts";
 import { object } from "./metadata.ts";
 import { matchesMarker, project, type Observation } from "./resume.ts";
 
@@ -11,6 +12,7 @@ export const version = 6n;
 export type Input = {
   path: string;
   info: BigIntStats;
+  snapshotId?: string;
   previous?: IngestionCheckpoint;
   unchanged: boolean;
   resume: boolean;
@@ -85,6 +87,19 @@ export async function inspect(
 ): Promise<Input> {
   const { file, info } = await openSourceFile(path, source);
   await using handle = file;
+  if (source.agentId === "gemini") {
+    const snapshotId = snapshot(path, info).identity;
+    return {
+      path,
+      info,
+      previous,
+      snapshotId,
+      observations: [],
+      append: false,
+      resume: false,
+      unchanged: previous?.parserVersion === version && previous.fileIdentity === snapshotId,
+    };
+  }
   const saved = previous?.resume;
   const state = previous?.parserState;
   const cursor = saved?.cursor;

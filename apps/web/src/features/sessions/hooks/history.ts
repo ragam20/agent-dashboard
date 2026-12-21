@@ -1,6 +1,7 @@
 import { localRequestRequired } from "@/lib/mutation-api";
 import { isAxiosError } from "axios";
 import type { QueryClient } from "@tanstack/react-query";
+import { onboardingKey } from "@/features/onboarding/api/get-onboarding";
 import { syncKey } from "@/features/ingestion/api/get-sync-status";
 export function errorCode(error: unknown): string {
   return isAxiosError(error) && error.response && error.response.status !== 502
@@ -37,7 +38,7 @@ export async function refreshHistory(client: QueryClient, deletedId?: string) {
       ["detail", "timeline", "turns"].includes(String(q.queryKey[1])),
   });
   await Promise.all(
-    [["dashboard"], ["sessions"], ["models"], syncKey].map((queryKey) =>
+    [["dashboard"], ["sessions"], ["models"], syncKey, onboardingKey].map((queryKey) =>
       client.invalidateQueries({
         queryKey,
         predicate: (q) => q.queryKey[1] !== "deletion-preview",

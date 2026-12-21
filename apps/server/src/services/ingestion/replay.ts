@@ -9,6 +9,7 @@ import type { Diagnostics, ParsedRecord, Reconciliation, Report } from "../../ty
 import type { ReimportRequest } from "../../types/session-management.dto.ts";
 import type { IngestionService } from "../ingestion.service.ts";
 import { fileIssue } from "./files.ts";
+import { snapshot } from "./gemini.ts";
 import { identity, type Input } from "./input.ts";
 
 function fail(code: string): never {
@@ -21,11 +22,12 @@ function fail(code: string): never {
 function verify(root: string, directory: string, inputs: Input[]) {
   try {
     if (realpathSync(directory) !== root) fail("OUTSIDE_SOURCE");
-    for (const { path, info } of inputs) {
+    for (const { path, info, snapshotId } of inputs) {
       if (realpathSync(path) !== path) fail("OUTSIDE_SOURCE");
       const current = statSync(path, { bigint: true });
       if (current.nlink > 1n) fail("OUTSIDE_SOURCE");
       if (
+        (snapshotId && snapshot(path, current).identity !== snapshotId) ||
         identity(current) !== identity(info) ||
         current.size < info.size ||
         (current.size === info.size && current.mtimeNs !== info.mtimeNs)

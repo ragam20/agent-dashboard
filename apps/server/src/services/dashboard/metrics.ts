@@ -26,6 +26,9 @@ export class Tokens {
   get partial() {
     return this.missing.size > 0;
   }
+  get hasKnownUsage() {
+    return this.known.size > 0;
+  }
   incomplete(key: (typeof categories)[number]) {
     return this.missing.has(key);
   }

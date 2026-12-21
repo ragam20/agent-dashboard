@@ -4,10 +4,11 @@ import {
   Activity,
   CalendarDays,
   ChartNoAxesColumn,
-  ChevronRight,
+  Menu,
   Folder,
   Layers,
   LayoutDashboard,
+  ContactRound,
   RefreshCw,
   Settings,
   SquareTerminal,
@@ -17,6 +18,9 @@ import { env } from "@/config/env";
 import { paths } from "@/config/paths";
 import { dateKey, presets } from "@/lib/dates";
 import { useDashboard } from "@/hooks/use-dashboard";
+import { AgentSelect } from "@/components/agent-select";
+import { Filters } from "@/components/filters";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -31,12 +35,7 @@ import { parseISO } from "date-fns";
 import type { DateRange } from "react-day-picker";
 
 const pages = [
-  [
-    paths.overview,
-    "Overview",
-    LayoutDashboard,
-    "Track token usage and activity across your coding agents.",
-  ],
+  [paths.overview, "Overview", LayoutDashboard],
   [paths.sessions, "Sessions", SquareTerminal, "Search and inspect your coding agent sessions."],
   [
     paths.analytics,
@@ -46,6 +45,7 @@ const pages = [
   ],
   [paths.projects, "Projects", Folder, "See where your coding agents spend their time and tokens."],
   [paths.models, "Models", Layers, "Manage model rates and review estimated API costs."],
+  [paths.providers, "Providers", ContactRound],
   [paths.settings, "Settings", Settings, "Manage agent source directories."],
 ] as const;
 
@@ -64,39 +64,30 @@ function Dates() {
   );
   return (
     <div className="date-controls">
-      <div className="date-picker">
-        <Select
-          items={presets}
-          value={custom ? "custom" : selected}
-          onValueChange={(range) => {
-            if (range === "custom") {
-              setCustom(true);
-              return;
-            }
-            setCustom(range === "custom");
-            update({ range: range ?? "last7", from: null, to: null });
-          }}
-        >
-          <SelectTrigger aria-label="Date range" className="w-40 min-w-0">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent align="start">
-            {Object.entries(presets).map(([key, label]) => (
-              <SelectItem key={key} value={key}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {!custom && period && (
-          <span className="range-caption mono">
-            {dateKey(period.start)}
-            {dateKey(period.start) !== dateKey(period.end - 1)
-              ? " – " + dateKey(period.end - 1)
-              : ""}
-          </span>
-        )}
-      </div>
+      <Select
+        items={presets}
+        value={custom ? "custom" : selected}
+        onValueChange={(range) => {
+          if (range === "custom") {
+            setCustom(true);
+            return;
+          }
+          setCustom(false);
+          update({ range: range ?? "last7", from: null, to: null });
+        }}
+      >
+        <SelectTrigger aria-label="Date range" className="min-w-0">
+          <CalendarDays />
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent align="start">
+          {Object.entries(presets).map(([key, label]) => (
+            <SelectItem key={key} value={key}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       {custom && (
         <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
           <PopoverTrigger
@@ -112,10 +103,12 @@ function Dates() {
           </PopoverTrigger>
           <PopoverContent
             align="start"
-            className="max-h-[min(90dvh,var(--available-height))] w-auto max-w-[calc(100vw-1rem)] gap-2 overflow-auto p-2"
+            collisionPadding={4}
+            className="max-h-[min(90dvh,var(--available-height))] w-auto max-w-[calc(100vw-8px)] gap-2 overflow-auto p-2 max-[334px]:px-0.5"
           >
             <Calendar
               mode="range"
+              resetOnSelect
               numberOfMonths={1}
               selected={draftRange}
               onSelect={setDraftRange}
@@ -144,135 +137,153 @@ function Dates() {
   );
 }
 
+function Navigation({ close }: { close?: () => void }) {
+  const { link, ingestion, sync } = useDashboard();
+  return (
+    <>
+      <Link className="brand" to={link(paths.overview)} onClick={close}>
+        <img src={logo} width="28" height="28" alt="" />
+        {env.VITE_APP_NAME}
+      </Link>
+      <nav aria-label="Main navigation" className="main-nav">
+        {pages.map(([path, title, Icon]) => (
+          <NavLink
+            key={path}
+            to={link(path)}
+            onClick={close}
+            className={({ isActive }) => (isActive ? "nav-item is-active" : "nav-item")}
+          >
+            <Icon size={18} />
+            {title}
+          </NavLink>
+        ))}
+      </nav>
+      <Link className="sidebar-footer" to={link(paths.settings)} onClick={close}>
+        <span className="sync-symbol">
+          <Activity size={16} />
+        </span>
+        <div>
+          <strong>Session history</strong>
+          <span aria-live="polite">{ingestion.isPending ? ingestion.status : sync.status}</span>
+        </div>
+      </Link>
+    </>
+  );
+}
+
+function MobileNavigation() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mobile-bar">
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetTrigger render={<Button variant="ghost" size="icon" aria-label="Open navigation" />}>
+          <Menu />
+        </SheetTrigger>
+        <SheetContent side="left" className="mobile-nav">
+          <SheetTitle className="sr-only">Navigation</SheetTitle>
+          <Navigation close={() => setOpen(false)} />
+        </SheetContent>
+      </Sheet>
+      <span className="brand">{env.VITE_APP_NAME}</span>
+    </div>
+  );
+}
+
+export function RefreshButton({ providers = false }: { providers?: boolean }) {
+  const { refresh, refreshing } = useDashboard();
+  const label = providers ? "Refresh providers" : "Refresh Dashboard";
+  return (
+    <Button
+      variant="outline"
+      size="icon"
+      aria-label={label}
+      aria-busy={refreshing}
+      title={label}
+      onClick={() => void refresh()}
+      disabled={refreshing}
+    >
+      <RefreshCw className={refreshing ? "motion-safe:animate-spin" : undefined} />
+    </Button>
+  );
+}
+
+function ReportControls({ path }: { path: string }) {
+  const { configuration, params, update } = useDashboard();
+  const options = configuration.sources.filter((s) => s.enabled || s.hasHistory);
+  const selected = params.get("agent") ?? "";
+  const agent = options.find((s) => s.agentId === selected)?.agentId ?? "";
+  useEffect(() => {
+    if (selected && !agent) update({ agent: null }, true);
+  }, [selected, agent, update]);
+  return (
+    <div className="report-controls">
+      <AgentSelect
+        label="Agent profile"
+        sources={options}
+        all
+        value={agent}
+        change={(id) => update({ agent: id || null })}
+      />
+      {path !== paths.settings && (
+        <Dates key={JSON.stringify([params.get("range"), params.get("from"), params.get("to")])} />
+      )}
+      {(path === paths.overview || path === paths.analytics) && <Filters />}
+      <RefreshButton />
+    </div>
+  );
+}
+
 export function Shell() {
   const { pathname } = useLocation();
   const { id } = useParams();
-  const {
-    configuration,
-    ingestion,
-    sync,
-    params,
-    link,
-    update,
-    refresh,
-    refreshing,
-    refreshFailed,
-  } = useDashboard();
-  const agentOptions = [
-    { value: "all", label: "All agents" },
-    ...configuration.sources.map((agent) => ({ value: agent.agentId, label: agent.name })),
-  ];
+  const { refreshFailed, period } = useDashboard();
   const page = pages.find(([path]) => path === pathname || (id && path === paths.sessions));
   const name = page?.[1] ?? "Page not found";
+  const providers = pathname === paths.providers;
   useEffect(() => {
     document.title = (id ?? name) + " | " + env.VITE_APP_NAME;
     document.getElementById("main-content")?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [pathname, name, id]);
+  const dates = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
   return (
     <div className="app-frame">
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
       <aside className="sidebar">
-        <Link className="brand" to={link(paths.overview)}>
-          <img src={logo} width="32" height="32" alt="" />
-          {env.VITE_APP_NAME}
-        </Link>
-        <div className="profile-control grid gap-1">
-          <label htmlFor="profile">Agent profile</label>
-          <Select
-            items={agentOptions}
-            value={params.get("agent") || "all"}
-            onValueChange={(agent) => update({ agent: agent === "all" ? null : agent })}
-          >
-            <SelectTrigger id="profile" aria-label="Agent profile" className="w-full min-w-0">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="start">
-              {agentOptions.map(({ value, label }) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <nav aria-label="Main navigation" className="main-nav">
-          {pages.map(([path, title, Icon]) => (
-            <NavLink
-              key={path}
-              to={link(path)}
-              className={({ isActive }) => (isActive ? "nav-item is-active" : "nav-item")}
-            >
-              <Icon size={18} />
-              {title}
-            </NavLink>
-          ))}
-        </nav>
-        <Link className="sidebar-footer" to={link(paths.settings)}>
-          <span className="sync-symbol">
-            <Activity size={16} />
-          </span>
-          <div>
-            <strong>Session history</strong>
-            <span aria-live="polite">{ingestion.isPending ? ingestion.status : sync.status}</span>
-          </div>
-        </Link>
+        <Navigation />
       </aside>
-      <div className="workspace">
-        <header className="topbar">
-          <div className="breadcrumbs">
-            <span>Workspace</span>
-            <ChevronRight size={14} />
-            {id ? (
-              <>
-                <Link to={link(paths.sessions)}>Sessions</Link>
-                <ChevronRight size={14} />
-                <strong>{id.split(":").at(-1)}</strong>
-              </>
-            ) : (
-              <strong>{name}</strong>
-            )}
-          </div>
-          <div className="topbar-actions">
-            <Button
-              variant="outline"
-              aria-label="Refresh Dashboard"
-              aria-busy={refreshing}
-              title="Reload saved dashboard data and sync status"
-              onClick={() => void refresh()}
-              disabled={refreshing}
-            >
-              <RefreshCw className={refreshing ? "motion-safe:animate-spin" : undefined} />
-              <span>{refreshing ? "Refreshing Dashboard…" : "Refresh Dashboard"}</span>
-            </Button>
-          </div>
-        </header>
-        <main id="main-content" tabIndex={-1}>
-          {refreshFailed && (
-            <p className="form-error" role="status">
-              Could not reload dashboard data or sync status. Try Refresh Dashboard again.
-            </p>
-          )}
-          {page && !id && (
-            <header className="page-heading">
-              <div>
-                <h1>{pathname === paths.models ? "Models and pricing" : name}</h1>
+      <MobileNavigation />
+      <main id="main-content" tabIndex={-1}>
+        {refreshFailed && !providers && (
+          <p className="form-error" role="status">
+            Could not reload dashboard data or sync status. Try Refresh Dashboard again.
+          </p>
+        )}
+        {page && !id && !providers && (
+          <header className="page-heading">
+            <div>
+              <h1>{pathname === paths.models ? "Models and pricing" : name}</h1>
+              {pathname === paths.overview ? (
+                <p className="mono">
+                  {period ? dates.formatRange(period.start, period.end - 1) : "All time"}
+                </p>
+              ) : (
                 <p>{page[3]}</p>
-              </div>
-              {pathname !== paths.settings && (
-                <Dates
-                  key={JSON.stringify([params.get("range"), params.get("from"), params.get("to")])}
-                />
               )}
-            </header>
-          )}
-          <div className="page-content">
-            <Outlet />
-          </div>
-        </main>
-      </div>
+            </div>
+            <ReportControls path={pathname} />
+          </header>
+        )}
+        <div className="page-content">
+          <Outlet />
+        </div>
+      </main>
     </div>
   );
 }
