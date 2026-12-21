@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { overview, cache, averageTokens } from "./overview";
+import { overview, cache, averageTokens, agentValues } from "./overview";
 import { tokens, countSchema, decimal } from "./session";
 import { costSummary } from "./cost";
 const ratio = z.number().nullable();
@@ -42,6 +42,7 @@ export const analytics = overview
         z.object({
           at: z.int(),
           estimatedCost: costSummary.shape.estimatedCost,
+          byAgent: agentValues(costSummary.shape.estimatedCost),
           partial: z.boolean(),
         }),
       ),

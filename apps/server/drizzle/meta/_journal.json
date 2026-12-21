@@ -29,6 +29,13 @@
       "when": 1797091112856,
       "tag": "0003_source_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797850651337,
+      "tag": "0004_dashboard_reset",
+      "breakpoints": true
     }
   ]
 }

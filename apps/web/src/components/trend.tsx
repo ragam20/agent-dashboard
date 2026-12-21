@@ -1,6 +1,8 @@
 import {
-  AreaChart,
-  Area,
+  Bar,
+  BarChart,
+  Line,
+  LineChart,
   CartesianGrid,
   ResponsiveContainer,
   Tooltip,
@@ -8,117 +10,202 @@ import {
   YAxis,
 } from "recharts";
 import { TableCell, TableRow } from "@/components/ui/table";
-
 import type { OverviewData } from "@/types/overview";
+import type { AnalyticsData } from "@/types/analytics";
+import { useDashboard } from "@/hooks/use-dashboard";
 import { money, compact, tokenCount } from "@/lib/formatters";
 import { Empty, DashboardTable } from "./dashboard";
 
-type Point =
-  OverviewData["trend"][number] | { at: number; estimatedCost: string | null; partial: boolean };
+const agents = [
+  { id: "codex", label: "Codex", color: "var(--chart-codex)" },
+  { id: "claude-code", label: "Claude Code", color: "var(--chart-claude)" },
+] as const;
+const intervals = { hour: "Hourly", day: "Daily", week: "Weekly", month: "Monthly" };
+
 export function Trend({
   period,
   trend,
   cost = false,
+  bars = false,
 }: {
   period: OverviewData["period"];
-  trend: Point[];
+  trend: OverviewData["trend"] | AnalyticsData["cost"]["trend"];
   cost?: boolean;
+  bars?: boolean;
 }) {
-  if (!trend.length)
-    return (
-      <Empty title="No token usage in this period" hint="Try a different date range or filter." />
-    );
+  const { params } = useDashboard();
+  const selected = params.get("agent");
+  const series = agents.filter(({ id }) => !selected || id === selected);
   const { granularity, timezone } = period;
+  const title = bars
+    ? intervals[granularity] + " token usage"
+    : cost
+      ? "Estimated cost trend"
+      : "Token usage trend";
   const label = new Intl.DateTimeFormat("en-US", {
     timeZone: timezone,
     ...(granularity === "hour"
       ? { hour: "numeric" }
       : granularity === "month"
-        ? { month: "short", year: "numeric" }
+        ? { month: "short", year: "2-digit" }
         : { month: "short", day: "numeric" }),
   });
   const timestamp = (at: number) =>
-    new Date(at).toLocaleString("en-US", { timeZone: timezone, timeZoneName: "short" });
-  const points = trend.map((row) => {
-    const raw = "tokens" in row ? row.tokens : row.estimatedCost;
-    return {
-      ...row,
-      label: label.format(row.at),
-      value: raw === null ? null : Number(raw),
-      exact: raw === null ? "N/A" : cost ? "$" + raw : tokenCount(raw),
-    };
-  });
-  const format = cost ? money : compact;
-  const title = cost ? "Estimated API cost" : "Total tokens";
+    new Date(at).toLocaleString("en-US", {
+      timeZone: timezone,
+      dateStyle: "medium",
+      timeStyle: granularity === "hour" ? "short" : undefined,
+      hourCycle: "h23",
+    });
+  const points = trend.map(({ at, byAgent }) => ({
+    at,
+    ...Object.fromEntries(
+      series.map(({ id }) => {
+        const raw = byAgent[id]?.value;
+        return [id, raw == null ? null : Number(raw)];
+      }),
+    ),
+  }));
+  const exact = (i: number, id: (typeof agents)[number]["id"]) => {
+    const value = trend[i].byAgent[id];
+    if (value?.value == null) return "N/A";
+    return (
+      (cost ? "$" + value.value : tokenCount(value.value)) + (value.partial ? " (partial)" : "")
+    );
+  };
+  const Chart = bars ? BarChart : LineChart;
+  const tick = { fill: "var(--on-surface)", fontSize: 12 };
   return (
-    <figure className="min-w-0">
-      <ResponsiveContainer width="100%" height={220}>
-        <AreaChart data={points} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="var(--border)" />
-          <XAxis
-            dataKey="label"
-            tickLine={false}
-            axisLine={false}
-            minTickGap={16}
-            tick={{ fontSize: 11 }}
-          />
-          <YAxis
-            width={58}
-            tickLine={false}
-            axisLine={false}
-            tickFormatter={format}
-            tick={{ fontSize: 11 }}
-          />
-          <Tooltip
-            filterNull={false}
-            content={({ active, payload }) => {
-              const point = payload?.[0]?.payload;
-              return active && point ? (
-                <div className="rounded-lg border bg-card p-3 text-xs">
-                  {timestamp(point.at)}
-                  <br />
-                  {title} · {point.exact} {point.partial ? "(partial)" : ""}
-                </div>
-              ) : null;
-            }}
-          />
-          <Area
-            type="linear"
-            dataKey="value"
-            name={title}
-            stroke="var(--primary)"
-            strokeWidth={2}
-            fill="var(--accent)"
-            fillOpacity={0.85}
-            connectNulls={false}
-            dot={points.length <= 12 || points.some((point) => point.value === null)}
-            isAnimationActive={false}
-          />
-        </AreaChart>
-      </ResponsiveContainer>
-      <figcaption className="mt-2 text-xs muted">
-        <span className="mr-2 inline-block h-1 w-4 rounded bg-primary align-middle" />
-        {title}
-        {points.some((point) => point.partial) && (
-          <span className="partial"> · Incomplete data</span>
-        )}
-        <details className="mt-2">
-          <summary>View chart data</summary>
-          <div className="max-h-60 overflow-auto">
-            <DashboardTable title={title} headers={["Period", "#" + title]}>
-              {points.map((point) => (
-                <TableRow key={point.at}>
-                  <TableCell>{timestamp(point.at)}</TableCell>
-                  <TableCell className="numeric">
-                    {point.value === null ? "N/A" : point.exact}{" "}
-                    {point.partial && point.value !== null ? "partial" : ""}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </DashboardTable>
-          </div>
-        </details>
+    <figure className="usage-chart min-w-0">
+      <figcaption>
+        <h2>{title}</h2>
+        <div className="chart-key">
+          {series.map(({ id, label, color }) => (
+            <span key={id}>
+              <i
+                className={bars ? "bar-key" : undefined}
+                aria-hidden
+                style={
+                  bars
+                    ? { background: color }
+                    : { borderTop: "2px " + (id === "codex" ? "solid " : "dashed ") + color }
+                }
+              />
+              {label}
+            </span>
+          ))}
+        </div>
       </figcaption>
+      {!points.length ? (
+        <Empty title="No token usage in this period" hint="Try a different date range or filter." />
+      ) : (
+        <>
+          <div className="chart-scroll">
+            <div style={{ minWidth: points.length * (bars ? 18 : 6) }}>
+              <ResponsiveContainer width="100%" height={240}>
+                <Chart
+                  data={points}
+                  margin={{ top: 12, right: 12, left: 0, bottom: 0 }}
+                  barGap={4}
+                  barCategoryGap="21%"
+                  accessibilityLayer
+                  title={title + (cost ? " (USD)" : " (tokens)")}
+                >
+                  <CartesianGrid vertical={false} stroke="var(--border)" />
+                  <XAxis
+                    dataKey="at"
+                    tickFormatter={(at) => label.format(at)}
+                    tickLine={false}
+                    axisLine={{ stroke: "var(--control-border)" }}
+                    minTickGap={14}
+                    tickMargin={10}
+                    tick={tick}
+                  />
+                  <YAxis
+                    width={cost ? 72 : 52}
+                    tickLine={false}
+                    axisLine={false}
+                    allowDecimals={cost}
+                    tickFormatter={cost ? money : compact}
+                    tick={tick}
+                  />
+                  <Tooltip
+                    filterNull={false}
+                    isAnimationActive={false}
+                    cursor={
+                      bars ? { fill: "var(--secondary)" } : { stroke: "var(--control-border)" }
+                    }
+                    content={({ active, activeIndex }) => {
+                      const i = Number(activeIndex);
+                      return active && points[i] ? (
+                        <div role="status" className="chart-tip">
+                          <strong>{timestamp(points[i].at)}</strong>
+                          {series.map(({ id, label }) => (
+                            <div key={id}>
+                              {label}{" "}
+                              <span className="mono">
+                                {exact(i, id)}
+                                {!cost && trend[i].byAgent[id]?.value != null && " tokens"}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null;
+                    }}
+                  />
+                  {series.map(({ id, label, color }) =>
+                    bars ? (
+                      <Bar
+                        key={id}
+                        name={label}
+                        dataKey={id}
+                        fill={color}
+                        maxBarSize={44}
+                        isAnimationActive={false}
+                      />
+                    ) : (
+                      <Line
+                        key={id}
+                        name={label}
+                        dataKey={id}
+                        stroke={color}
+                        strokeWidth={2}
+                        strokeDasharray={id === "claude-code" ? "6 4" : undefined}
+                        dot={{ r: 3, fill: "var(--surface)", strokeDasharray: "none" }}
+                        connectNulls={false}
+                        isAnimationActive={false}
+                      />
+                    ),
+                  )}
+                </Chart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+          <details className="chart-data">
+            <summary>View chart data</summary>
+            <div className="max-h-60 overflow-auto">
+              <DashboardTable
+                title={title}
+                headers={[
+                  "Period (" + timezone + ")",
+                  ...series.map(({ label }) => "#" + label + (cost ? " (USD)" : " tokens")),
+                ]}
+              >
+                {points.map(({ at }, i) => (
+                  <TableRow key={at}>
+                    <TableCell className="mono">{timestamp(at)}</TableCell>
+                    {series.map(({ id }) => (
+                      <TableCell key={id} className="numeric mono">
+                        {exact(i, id)}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </DashboardTable>
+            </div>
+          </details>
+        </>
+      )}
     </figure>
   );
 }

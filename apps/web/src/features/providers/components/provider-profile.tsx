@@ -17,13 +17,18 @@ export function ProviderProfile({ provider, now }: { provider: Provider; now: nu
   const { id, name, profile, checking, checkedAt, refresh } = provider;
   const connected = profile?.status === "connected";
   return (
-    <section className="panel flex flex-col gap-5" aria-label={name} aria-busy={checking}>
+    <section
+      className="standalone flex flex-col gap-6"
+      data-agent={id}
+      aria-label={name}
+      aria-busy={checking}
+    >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="[&_[data-slot=badge]]:text-base [&_.agent-mark]:size-7">
           <AgentBadge id={id} />
         </h2>
         {connected && (
-          <Badge className="status-badge bg-green-50 text-[var(--success)]">
+          <Badge className="status-badge bg-accent text-[var(--success)]">
             <span />
             Connected
           </Badge>
@@ -74,7 +79,7 @@ export function ProviderProfile({ provider, now }: { provider: Provider; now: nu
                     />
                     {resetsAt !== null && (
                       <time
-                        className="muted text-xs"
+                        className="mono muted"
                         dateTime={new Date(resetsAt).toISOString()}
                         title={new Date(resetsAt).toLocaleString()}
                       >
@@ -105,7 +110,7 @@ export function ProviderProfile({ provider, now }: { provider: Provider; now: nu
         <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3">
           {connected && (
             <time
-              className="muted text-xs"
+              className="mono muted"
               dateTime={new Date(checkedAt).toISOString()}
               title={new Date(checkedAt).toLocaleString()}
             >

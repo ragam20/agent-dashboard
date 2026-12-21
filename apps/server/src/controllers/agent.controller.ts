@@ -7,6 +7,7 @@ export interface IAgentController {
   getAgents: RequestHandler;
   getAgentById: RequestHandler;
   checkProfile: RequestHandler;
+  connectProfile: RequestHandler;
 }
 
 export class AgentController implements IAgentController {
@@ -28,5 +29,10 @@ export class AgentController implements IAgentController {
   checkProfile: RequestHandler = async (req, res) => {
     const { id } = agentParamsSchema.parse(req.params);
     res.json(successResponse(await this.service.checkProfile(id)));
+  };
+
+  connectProfile: RequestHandler = async (req, res) => {
+    const { id } = agentParamsSchema.parse(req.params);
+    res.json(successResponse(await this.service.checkProfile(id, true)));
   };
 }

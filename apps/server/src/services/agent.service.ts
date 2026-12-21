@@ -7,7 +7,7 @@ import { checkAgentProfile } from "./agent-profile.service.ts";
 export interface IAgentService {
   getAgents(): AgentDto[];
   getAgentById(id: string): AgentDto;
-  checkProfile(id: AgentId): Promise<AgentProfile>;
+  checkProfile(id: AgentId, connect?: boolean): Promise<AgentProfile | { status: "disconnected" }>;
 }
 
 function toAgentDto({ id, name }: Agent): AgentDto {
@@ -16,7 +16,7 @@ function toAgentDto({ id, name }: Agent): AgentDto {
 
 export class AgentService implements IAgentService {
   private readonly repository: IAgentRepository;
-  private readonly checks = new Map<AgentId, Promise<AgentProfile>>();
+  private readonly checks = new Map<string, Promise<AgentProfile>>();
 
   constructor(repository: IAgentRepository) {
     this.repository = repository;
@@ -32,11 +32,22 @@ export class AgentService implements IAgentService {
     return toAgentDto(agent);
   }
 
-  checkProfile(id: AgentId) {
-    const pending = this.checks.get(id);
-    if (pending) return pending;
-    const check = checkAgentProfile(id).finally(() => this.checks.delete(id));
-    this.checks.set(id, check);
-    return check;
+  async checkProfile(id: AgentId, connect = false) {
+    const agent = this.repository.findById(id);
+    if (!agent) throw new HttpException(404, "Agent not found");
+    const disabledAt = agent.profileDisabledAt;
+    const disconnected = { status: "disconnected" } as const;
+    if (disabledAt !== null && !connect) return disconnected;
+
+    const key = id + ":" + disabledAt;
+    let check = this.checks.get(key);
+    if (!check) {
+      check = checkAgentProfile(id).finally(() => this.checks.delete(key));
+      this.checks.set(key, check);
+    }
+    const profile = await check;
+    if (profile.status !== "connected") return profile;
+    if (disabledAt !== null) this.repository.enableProfile(id, disabledAt);
+    return this.repository.findById(id)?.profileDisabledAt === null ? profile : disconnected;
   }
 }

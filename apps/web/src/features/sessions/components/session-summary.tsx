@@ -66,15 +66,20 @@ function Relative({ session }: { session: SessionReference }) {
 export function SessionSummary({ session: s }: { session: SessionDetail }) {
   return (
     <>
-      <div className="two-columns">
+      <div className="two-columns session-summary">
         <Panel title="Session summary">
           <Facts
             items={[
               ["Project", s.project?.name ?? "Unknown"],
-              ["Directory", s.workingDirectory ?? s.project?.directory ?? "Unknown"],
+              [
+                "Directory",
+                <span key="directory" className="mono">
+                  {s.workingDirectory ?? s.project?.directory ?? "Unknown"}
+                </span>,
+              ],
               ["Models", s.models.join(", ") || "Unknown"],
-              ["Started", activityTime(s.startedAt)],
-              ["Last activity", activityTime(s.lastActivityAt)],
+              ["Started", <time key="start">{activityTime(s.startedAt)}</time>],
+              ["Last activity", <time key="last">{activityTime(s.lastActivityAt)}</time>],
               ["Turns", s.turns],
               ["Tool calls", s.toolCalls],
               ["Direct children", s.children.length],

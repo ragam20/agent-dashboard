@@ -8,7 +8,9 @@ export type Metric = keyof NonNullable<Comparison>["metrics"];
 export function MetricComparison({
   comparison,
   metric,
+  compact,
 }: {
+  compact?: boolean;
   comparison: Comparison;
   metric: Metric;
 }) {
@@ -37,14 +39,28 @@ export function MetricComparison({
     ) : (
       count(previous)
     );
+  const changeLabel = (
+    <span>
+      {change === null
+        ? "Change N/A"
+        : (change > 0 ? "↑ " : change < 0 ? "↓ " : "→ ") + percentage(Math.abs(change))}{" "}
+      {partial && "· Partial"}
+    </span>
+  );
+  if (compact)
+    return (
+      <details>
+        <summary>{change === null ? "Compare periods" : <>{changeLabel} vs previous</>}</summary>
+        <div>
+          Previous <span className="mono">{value}</span>
+          {partial && " · Partial data"}
+        </div>
+        {start !== null && end !== null && <div>{dates.formatRange(start, end - 1)}</div>}
+      </details>
+    );
   return (
     <div className="grid w-full gap-1 border-t mt-2 pt-2 text-xs font-normal tracking-normal break-words">
-      <span>
-        {change === null
-          ? "Change N/A"
-          : (change > 0 ? "↑ " : change < 0 ? "↓ " : "→ ") + percentage(Math.abs(change))}{" "}
-        {partial && "· Partial"}
-      </span>
+      {changeLabel}
       <span className="break-all">Previous {value}</span>
       {start !== null && end !== null && <span>{dates.formatRange(start, end - 1)}</span>}
     </div>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, Check, ChevronRight, Copy, Plus } from "lucide-react";
 import { AgentBadge } from "@/components/dashboard";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import type { ProviderId } from "@/types/provider";
+import { connectProfile } from "../api/connect-profile";
 import type { Provider } from "../hooks/use-providers";
 
 const instructions = {
@@ -24,25 +26,34 @@ export function AddProvider({ providers }: { providers: Provider[] }) {
   const [retried, setRetried] = useState(false);
   const available = providers.filter(({ needsSetup }) => needsSetup);
   const provider = providers.find(({ id }) => id === selected);
-  const missing = provider?.profile?.status === "not_installed";
-  const failed = provider?.profile?.status === "error";
+  const client = useQueryClient();
+  const connect = useMutation({
+    mutationFn: connectProfile,
+    gcTime: 0,
+    onSuccess: async (profile, id) => {
+      if (profile.status !== "connected") return;
+      const queryKey = ["providers", id];
+      await client.cancelQueries({ queryKey });
+      client.setQueryData(queryKey, profile);
+      setOpen(false);
+    },
+  });
+  const status = connect.data?.status ?? provider?.profile?.status;
+  const missing = status === "not_installed";
+  const failed = connect.isError || status === "error" || status === "disconnected";
 
   function reset() {
+    connect.reset();
     setSelected(undefined);
     setCopied(undefined);
     setRetried(false);
-  }
-  async function checkAgain() {
-    if (!provider) return;
-    const result = await provider.refresh();
-    if (result.isSuccess && result.data.status === "connected") setOpen(false);
-    else setRetried(true);
   }
   if (!available.length && !open) return null;
   return (
     <Dialog
       open={open}
       onOpenChange={(value) => {
+        if (connect.isPending) return;
         if (value) reset();
         setOpen(value);
       }}
@@ -51,7 +62,10 @@ export function AddProvider({ providers }: { providers: Provider[] }) {
         <Plus />
         Add provider
       </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] overflow-auto sm:max-w-md">
+      <DialogContent
+        className="max-h-[90dvh] overflow-auto sm:max-w-md"
+        showCloseButton={!connect.isPending}
+      >
         <DialogTitle className="pr-8">
           {provider ? "Connect " + provider.name : "Add provider"}
         </DialogTitle>
@@ -65,58 +79,75 @@ export function AddProvider({ providers }: { providers: Provider[] }) {
                 key={id}
                 variant="outline"
                 className="h-auto justify-between py-3"
-                onClick={() => setSelected(id)}
+                onClick={() => {
+                  setSelected(id);
+                  if (profile?.status === "disconnected") connect.mutate(id);
+                }}
               >
                 <AgentBadge id={id} />
                 <span className="muted flex items-center gap-1 text-xs">
-                  {profile?.status === "not_installed" ? "Install CLI" : "Sign in"}
+                  {profile?.status === "disconnected"
+                    ? "Connect"
+                    : profile?.status === "not_installed"
+                      ? "Install CLI"
+                      : "Sign in"}
                   <ChevronRight />
                 </span>
               </Button>
             ))}
           </>
+        ) : connect.isPending ? (
+          <DialogDescription role="status">Checking the active CLI account…</DialogDescription>
         ) : (
           <>
             <DialogDescription>
-              {missing && (
+              {failed ? (
+                "Could not connect to the account. Check the CLI and try again."
+              ) : (
                 <>
-                  The CLI was not found.{" "}
-                  <a href={instructions[provider.id].install} rel="noreferrer" target="_blank">
-                    Install {provider.name}
-                    <ArrowUpRight className="inline size-3" />
-                  </a>{" "}
-                  first.{" "}
+                  {missing && (
+                    <>
+                      The CLI was not found.{" "}
+                      <a href={instructions[provider.id].install} rel="noreferrer" target="_blank">
+                        Install {provider.name}
+                        <ArrowUpRight className="inline size-3" />
+                      </a>{" "}
+                      first.{" "}
+                    </>
+                  )}
+                  Run this command in a terminal on the machine running Agent Monitor. Finish
+                  signing in, then check again.
                 </>
               )}
-              Run this command in a terminal on the machine running Agent Monitor. Finish signing
-              in, then check again.
             </DialogDescription>
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted p-3">
-              <code className="mono select-all">{instructions[provider.id].command}</code>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(instructions[provider.id].command);
-                    setCopied(true);
-                  } catch {
-                    setCopied(false);
-                  }
-                }}
-              >
-                {copied ? <Check /> : <Copy />}
-                {copied ? "Copied" : "Copy command"}
-              </Button>
-            </div>
-            {copied === false && <p role="status">Select and copy the command manually.</p>}
-            {retried && !provider.checking && (
+            {!failed && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted p-3">
+                <code className="mono select-all">{instructions[provider.id].command}</code>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(instructions[provider.id].command);
+                      setCopied(true);
+                    } catch {
+                      setCopied(false);
+                    }
+                  }}
+                >
+                  {copied ? <Check /> : <Copy />}
+                  {copied ? "Copied" : "Copy command"}
+                </Button>
+              </div>
+            )}
+            {!failed && copied === false && (
+              <p role="status">Select and copy the command manually.</p>
+            )}
+            {retried && !failed && (
               <p className="form-error" role="status">
-                {failed
-                  ? "Could not check the account. Try again."
-                  : missing
-                    ? "CLI still not found. Check your PATH."
-                    : "No active sign-in detected yet."}
+                {missing
+                  ? "CLI still not found. Check your PATH."
+                  : "No active sign-in detected yet."}
               </p>
             )}
             <div className="flex flex-wrap justify-between gap-2">
@@ -127,7 +158,13 @@ export function AddProvider({ providers }: { providers: Provider[] }) {
               >
                 {available.length ? "Back" : "Close"}
               </Button>
-              <Button disabled={provider.checking} onClick={() => void checkAgain()}>
+              <Button
+                disabled={provider.checking}
+                onClick={() => {
+                  setRetried(true);
+                  connect.mutate(provider.id);
+                }}
+              >
                 {provider.checking ? "Checking…" : "Check again"}
               </Button>
             </div>

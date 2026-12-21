@@ -1,3 +1,4 @@
+import { activityTime, timeZone } from "@/lib/formatters";
 import { useEffect, useState } from "react";
 import { AgentBadge, DashboardTable, Panel } from "@/components/dashboard";
 import { Input } from "@/components/ui/input";
@@ -37,7 +38,7 @@ export function ExcludedSessionsTable({
         description="Automatic sync skips these sessions across all dates."
         table
       >
-        <div className="flex flex-wrap gap-3 px-5 pb-4">
+        <div className="flex flex-wrap gap-3 pb-4">
           <AgentSelect
             all
             value={agent}
@@ -65,13 +66,20 @@ export function ExcludedSessionsTable({
         </div>
         {data &&
           (data.items.length === 0 ? (
-            <p className="px-5 pb-5 muted">
+            <p className="pb-4 muted">
               {agent || query ? "No matching exclusions" : "No excluded sessions"}
             </p>
           ) : (
             <DashboardTable
               title="Excluded sessions"
-              headers={["Agent", "Session ID", "Exclusion", "Parent", "Excluded at", "Action"]}
+              headers={[
+                "Agent",
+                "Session ID",
+                "Exclusion",
+                "Parent",
+                "Excluded at (" + timeZone + ")",
+                "Action",
+              ]}
             >
               {data.items.map((row) => {
                 const { agentId, externalSessionId, blockingAncestorId, blockedReason } = row;
@@ -94,7 +102,7 @@ export function ExcludedSessionsTable({
                       )}
                     </TableCell>
                     <TableCell className="mono">{row.parentExternalSessionId ?? "—"}</TableCell>
-                    <TableCell>{new Date(row.excludedAt).toLocaleString()}</TableCell>
+                    <TableCell className="mono">{activityTime(row.excludedAt)}</TableCell>
                     <TableCell>
                       <Button
                         size="sm"

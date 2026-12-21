@@ -18,7 +18,7 @@ export const providerProfile = z.discriminatedUnion("status", [
     ),
     credits: z.string().nullable(),
   }),
-  z.object({ status: z.enum(["signed_out", "not_installed", "error"]) }),
+  z.object({ status: z.enum(["disconnected", "signed_out", "not_installed", "error"]) }),
 ]);
 
 export type ProviderProfile = z.infer<typeof providerProfile>;

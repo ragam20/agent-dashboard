@@ -4,6 +4,12 @@ import { z } from "zod";
 export const agentIds = ["codex", "claude-code"] as const;
 type AgentId = (typeof agentIds)[number];
 
+export const resetSchema = z.discriminatedUnion("scope", [
+  z.strictObject({ scope: z.literal("providers") }),
+  z.strictObject({ scope: z.literal("factory"), confirmation: z.literal("RESET") }),
+]);
+export type ResetScope = z.infer<typeof resetSchema>["scope"];
+
 const sourceFields = {
   agentId: z.enum(agentIds),
   enabled: z.boolean(),

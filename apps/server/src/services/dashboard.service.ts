@@ -100,7 +100,7 @@ export class DashboardService {
       active,
       data,
       book,
-      trend: trends(data.usage, starts, book),
+      trend: trends(data, starts, book),
     };
   }
 

@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { SyncStatus } from "@/features/ingestion/components/sync-status";
 import { IngestionStatus } from "@/features/ingestion/components/ingestion-status";
 import { DatabaseBackup } from "@/features/settings/components/database-backup";
+import { DangerZone } from "@/features/settings/components/danger-zone";
 import { Facts, Panel } from "@/components/dashboard";
 import { Export } from "@/components/export";
 import { updateSources } from "@/features/settings/api/update-sources";
@@ -139,6 +140,7 @@ export default function Settings() {
         </Panel>
         <DatabaseBackup />
       </div>
+      <DangerZone disabled={disabled} />
     </>
   );
 }

@@ -44,7 +44,7 @@ export function createApp(
   const health = new HealthController(new HealthService(new HealthRepository(db)));
   const agents = new AgentController(new AgentService(new AgentRepository(db)));
   const onboarding = new OnboardingController(
-    new OnboardingService(new OnboardingRepository(db), sync.refresh),
+    new OnboardingService(new OnboardingRepository(db), sync, backup),
   );
 
   const ingestion = new IngestionController(sync);

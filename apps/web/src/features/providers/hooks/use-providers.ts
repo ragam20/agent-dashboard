@@ -20,7 +20,10 @@ export function useProviders() {
       id: agentId,
       name,
       profile,
-      needsSetup: profile?.status === "signed_out" || profile?.status === "not_installed",
+      needsSetup:
+        profile?.status === "disconnected" ||
+        profile?.status === "signed_out" ||
+        profile?.status === "not_installed",
       checking: query.isFetching,
       checkedAt: query.dataUpdatedAt,
       refresh: () => query.refetch({ cancelRefetch: false }),

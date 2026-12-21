@@ -118,7 +118,14 @@ export type TimelineItem = z.infer<typeof timeline>["items"][number];
 export type SessionReference = z.infer<typeof reference>;
 export type SessionTokens = z.infer<typeof usage>;
 export const sessionList = z.object({
-  items: z.array(summary.extend({ cost: costSummary, tokens: decimal, partial: z.boolean() })),
+  items: z.array(
+    summary.extend({
+      cost: costSummary,
+      tokens: decimal,
+      hasUsage: z.boolean(),
+      partial: z.boolean(),
+    }),
+  ),
   coverage,
   pagination,
 });

@@ -1,3 +1,4 @@
+import { RefreshButton } from "@/components/layout/shell";
 import { useEffect, useState } from "react";
 import { AddProvider } from "@/features/providers/components/add-provider";
 import { ProviderProfile } from "@/features/providers/components/provider-profile";
@@ -18,7 +19,10 @@ export default function Providers() {
           <h1>Providers</h1>
           <p>See how much usage you have left on each active CLI account.</p>
         </div>
-        <AddProvider providers={providers} />
+        <div className="flex items-center gap-2">
+          <AddProvider providers={providers} />
+          <RefreshButton providers />
+        </div>
       </header>
       {visible.length ? (
         <div className={visible.length === 2 ? "two-columns" : "grid"}>

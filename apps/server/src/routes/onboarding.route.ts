@@ -7,5 +7,6 @@ export function onboardingRoutes(controller: OnboardingController): Router {
   router.get("/onboarding", apiRequest(controller.getConfiguration));
   router.post("/onboarding", apiRequest(controller.complete, { body: true }));
   router.put("/agent-sources", apiRequest(controller.updateSources, { body: true }));
+  router.post("/settings/reset", apiRequest(controller.reset, { body: true }));
   return router;
 }

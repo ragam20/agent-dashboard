@@ -163,6 +163,7 @@ export function AnalyticsGroup({ data, group }: { data: AnalyticsData; group: st
             <Bars
               items={model.models.map((row) => ({
                 id: row.id ?? row.agentId,
+                agentId: row.agentId,
                 name: modelName(row),
                 value: row.tokens.total,
                 partial: row.tokens.partial,
@@ -219,13 +220,11 @@ export function AnalyticsGroup({ data, group }: { data: AnalyticsData; group: st
             }
           />
         </div>
-        <Panel title="Estimated cost trend">
-          {cost.summary.estimatedCost === null && cost.summary.missingPricing ? (
-            <Empty title="Price not configured" hint={<ConfigurePricing cost={cost.summary} />} />
-          ) : (
-            <Trend period={period} trend={cost.trend} cost />
-          )}
-        </Panel>
+        {cost.summary.estimatedCost === null && cost.summary.missingPricing ? (
+          <Empty title="Price not configured" hint={<ConfigurePricing cost={cost.summary} />} />
+        ) : (
+          <Trend period={period} trend={cost.trend} cost />
+        )}
         <Panel title="Estimated cost by model" table>
           <DashboardTable
             title="Cost by model"
@@ -305,9 +304,7 @@ export function AnalyticsGroup({ data, group }: { data: AnalyticsData; group: st
           }
         />
       </div>
-      <Panel title="Token usage trend">
-        <Trend period={period} trend={token.trend} />
-      </Panel>
+      <Trend period={period} trend={token.trend} />
       <Breakdown token={token} />
     </>
   );
