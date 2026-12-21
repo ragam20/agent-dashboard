@@ -42,9 +42,8 @@ const codexWindow = z
   .nullish()
   .catch(null);
 
-const bucket = z.object({
-  limitId: z.string().nullish(),
-  limitName: z.string().nullish(),
+const codexBucket = z.object({
+  limitId: z.literal("codex").nullish(),
   planType: z.string().nullish(),
   primary: codexWindow,
   secondary: codexWindow,
@@ -57,33 +56,24 @@ const bucket = z.object({
     .catch(null),
 });
 
-function windowLabel(minutes?: number | null) {
-  if (!minutes) return "Usage limit";
-  if (minutes === 300) return "Session (5h)";
-  if (minutes === 10080) return "Weekly";
-  return minutes % 60 === 0 ? minutes / 60 + "h" : minutes + "m";
-}
-
 function readCodexLimits(profile: ConnectedProfile, result: unknown) {
   const { rateLimits, rateLimitsByLimitId } = z
     .object({
-      rateLimits: bucket.nullish(),
-      rateLimitsByLimitId: z.record(z.string(), bucket).nullish(),
+      rateLimits: codexBucket.nullish().catch(null),
+      rateLimitsByLimitId: z.object({ codex: codexBucket.nullish() }).nullish().catch(null),
     })
     .parse(result);
-  const buckets = new Map<string, z.infer<typeof bucket>>();
-  if (rateLimits) buckets.set(rateLimits.limitId ?? "codex", rateLimits);
-  for (const [id, item] of Object.entries(rateLimitsByLimitId ?? {})) buckets.set(id, item);
-  profile.plan ??= buckets.get("codex")?.planType ?? rateLimits?.planType ?? null;
-  const credits = buckets.get("codex")?.credits ?? rateLimits?.credits;
+  const limits = rateLimitsByLimitId?.codex ?? rateLimits;
+  if (!limits) return;
+  profile.plan ??= limits.planType ?? rateLimits?.planType ?? null;
+  const credits = limits.credits ?? rateLimits?.credits;
   profile.credits = credits?.unlimited ? "Unlimited" : (credits?.balance ?? null);
-  for (const [id, item] of buckets) {
-    const scope = id === "codex" ? "" : (item.limitName || id) + " · ";
-    for (const window of [item.primary, item.secondary]) {
-      if (!window) continue;
-      const label = windowLabel(window.windowDurationMins);
-      addLimit(profile, scope + label, window.usedPercent, (window.resetsAt ?? 0) * 1000);
-    }
+  const windows = [limits.primary, limits.secondary];
+  for (const minutes of [300, 10080]) {
+    const window = windows.find((item) => item?.windowDurationMins === minutes);
+    if (!window) continue;
+    const label = minutes === 300 ? "Session (5h)" : "Weekly";
+    addLimit(profile, label, window.usedPercent, (window.resetsAt ?? 0) * 1000);
   }
 }
 
