@@ -113,6 +113,7 @@ Choose the command that matches your installation.
 | Start the dashboard       | `pnpm agent-dashboard`             | `agent-dashboard`             |
 | Use a fixed port          | `pnpm agent-dashboard --port 8080` | `agent-dashboard --port 8080` |
 | Check profiles and quotas | `pnpm agent-dashboard providers`   | `agent-dashboard providers`   |
+| Remove the CLI link       | `pnpm agent-dashboard uninstall`   | `agent-dashboard uninstall`   |
 
 Open the local URL printed in the terminal. The website and API share the first available port starting at `3000`. Keep the terminal open while using the dashboard. Press **Ctrl+C** to stop it.
 
@@ -163,18 +164,17 @@ Vite reads the API address from `apps/server/node_modules/.cache/agent-dashboard
 
 ### Keep your data (default)
 
-Stop Agent Dashboard with **Ctrl+C**. If you created the optional CLI link, run this from the root of the same repository. It removes the link only if it points to this checkout's CLI script.
+Stop Agent Dashboard with **Ctrl+C**. If you created the optional CLI link, run the following command in an interactive terminal **before deleting the repository**.
 
 ```sh
-cli="$HOME/.local/bin/agent-dashboard"
-if [ -L "$cli" ] && [ "$cli" -ef "$PWD/scripts/release/agent-dashboard.cjs" ]; then
-  unlink "$cli"
-else
-  echo "No matching CLI link found. Nothing removed."
-fi
+agent-dashboard uninstall
 ```
 
-If you no longer need the source code, save any local changes and delete the cloned `agent-dashboard` folder using your file manager. Your dashboard history, settings, and backups remain available for a future installation.
+If the CLI is missing from your `PATH`, run `pnpm agent-dashboard uninstall` from the repository root instead.
+
+Review the displayed path. At `Continue? [y/N]`, type `y` or `Y` and press **Enter** to confirm. Press **Enter** on its own or **Ctrl+C** to cancel. The command removes only the `~/.local/bin/agent-dashboard` symlink after checking that it points to this checkout's CLI script.
+
+Your source code, dashboard history, settings, backups, and provider sign-ins stay in place. If you skipped the optional CLI link, there's no command to run. In either case, you can save any local changes and delete the cloned `agent-dashboard` folder when you no longer need it.
 
 ### Permanently remove dashboard data (optional)
 
