@@ -8,6 +8,7 @@ import {
   Folder,
   Layers,
   LayoutDashboard,
+  ContactRound,
   RefreshCw,
   Settings,
   SquareTerminal,
@@ -46,6 +47,7 @@ const pages = [
   ],
   [paths.projects, "Projects", Folder, "See where your coding agents spend their time and tokens."],
   [paths.models, "Models", Layers, "Manage model rates and review estimated API costs."],
+  [paths.providers, "Providers", ContactRound],
   [paths.settings, "Settings", Settings, "Manage agent source directories."],
 ] as const;
 
@@ -164,6 +166,8 @@ export function Shell() {
   ];
   const page = pages.find(([path]) => path === pathname || (id && path === paths.sessions));
   const name = page?.[1] ?? "Page not found";
+  const providers = pathname === paths.providers;
+  const refreshTarget = providers ? "providers" : "Dashboard";
   useEffect(() => {
     document.title = (id ?? name) + " | " + env.VITE_APP_NAME;
     document.getElementById("main-content")?.focus({ preventScroll: true });
@@ -179,7 +183,7 @@ export function Shell() {
           <img src={logo} width="32" height="32" alt="" />
           {env.VITE_APP_NAME}
         </Link>
-        <div className="profile-control grid gap-1">
+        <div className="profile-control grid gap-1" hidden={providers}>
           <label htmlFor="profile">Agent profile</label>
           <Select
             items={agentOptions}
@@ -238,24 +242,30 @@ export function Shell() {
           <div className="topbar-actions">
             <Button
               variant="outline"
-              aria-label="Refresh Dashboard"
+              aria-label={"Refresh " + refreshTarget}
               aria-busy={refreshing}
-              title="Reload saved dashboard data and sync status"
+              title={
+                providers
+                  ? "Check CLI accounts and usage limits"
+                  : "Reload saved dashboard data and sync status"
+              }
               onClick={() => void refresh()}
               disabled={refreshing}
             >
               <RefreshCw className={refreshing ? "motion-safe:animate-spin" : undefined} />
-              <span>{refreshing ? "Refreshing Dashboard…" : "Refresh Dashboard"}</span>
+              <span>
+                {refreshing ? "Refreshing " + refreshTarget + "…" : "Refresh " + refreshTarget}
+              </span>
             </Button>
           </div>
         </header>
         <main id="main-content" tabIndex={-1}>
-          {refreshFailed && (
+          {refreshFailed && !providers && (
             <p className="form-error" role="status">
               Could not reload dashboard data or sync status. Try Refresh Dashboard again.
             </p>
           )}
-          {page && !id && (
+          {page && !id && !providers && (
             <header className="page-heading">
               <div>
                 <h1>{pathname === paths.models ? "Models and pricing" : name}</h1>

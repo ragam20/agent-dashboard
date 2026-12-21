@@ -6,6 +6,7 @@ import { agentParamsSchema } from "../types/agent.dto.ts";
 export interface IAgentController {
   getAgents: RequestHandler;
   getAgentById: RequestHandler;
+  checkProfile: RequestHandler;
 }
 
 export class AgentController implements IAgentController {
@@ -22,5 +23,10 @@ export class AgentController implements IAgentController {
   getAgentById: RequestHandler = (req, res) => {
     const { id } = agentParamsSchema.parse(req.params);
     res.json(successResponse(this.service.getAgentById(id)));
+  };
+
+  checkProfile: RequestHandler = async (req, res) => {
+    const { id } = agentParamsSchema.parse(req.params);
+    res.json(successResponse(await this.service.checkProfile(id)));
   };
 }

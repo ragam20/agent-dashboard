@@ -3,7 +3,11 @@
   "version": "0.1.0",
   "description": "",
   "main": "index.js",
+  "bin": {
+    "agent-dashboard": "scripts/release/agent-dashboard.cjs"
+  },
   "scripts": {
+    "agent-dashboard": "node scripts/release/agent-dashboard.cjs",
     "format": "prettier --write .",
     "format:check": "prettier --check",
     "lint:fix": "oxlint --fix",

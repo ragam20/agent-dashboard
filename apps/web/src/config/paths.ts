@@ -7,5 +7,6 @@ export const paths = {
   analytics: "/analytics",
   projects: "/projects",
   models: "/models",
+  providers: "/providers",
   settings: "/settings",
 } as const;

@@ -178,6 +178,7 @@ try {
     "package.json",
     "bin/agent-dashboard.cjs",
     "dist/src/server.js",
+    "dist/src/cli/providers.js",
     "dist/src/services/export.activity.worker.js",
     "web/dist/index.html",
     "drizzle/meta/_journal.json",

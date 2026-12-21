@@ -1,0 +1,40 @@
+import { useEffect, useState } from "react";
+import { AddProvider } from "@/features/providers/components/add-provider";
+import { ProviderProfile } from "@/features/providers/components/provider-profile";
+import { useProviders } from "@/features/providers/hooks/use-providers";
+
+export default function Providers() {
+  const providers = useProviders();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const visible = providers.filter(({ needsSetup }) => !needsSetup);
+  return (
+    <>
+      <header className="page-heading mb-0">
+        <div>
+          <h1>Providers</h1>
+          <p>See how much usage you have left on each active CLI account.</p>
+        </div>
+        <AddProvider providers={providers} />
+      </header>
+      {visible.length ? (
+        <div className={visible.length === 2 ? "two-columns" : "grid"}>
+          {visible.map((provider) => (
+            <ProviderProfile key={provider.id} provider={provider} now={now} />
+          ))}
+        </div>
+      ) : (
+        <section className="panel">
+          <h2>No providers connected</h2>
+          <p className="muted mt-1">
+            Add Codex or Claude Code to see your plan and usage limits. Your local history stays
+            available.
+          </p>
+        </section>
+      )}
+    </>
+  );
+}

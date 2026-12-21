@@ -19,6 +19,14 @@ Events and token usage use agent identity and event or request keys for deduplic
 
 Estimates use the USD-per-million rates effective at the usage timestamp. For example, 2,000 billable input tokens at $2 per million contribute $0.004. Output and applicable cache components are calculated separately. Partial coverage means some usage components lack data or rates. These are estimates.
 
+## Provider profiles
+
+Open **Providers** to check the active Codex and Claude Code accounts. Agent Monitor runs the CLIs on the server's PATH when you open this page, refresh it, or choose **Check again**. The CLIs may contact their providers. There is no background quota polling. Agent Monitor keeps profile data in memory and excludes it from SQLite backups and CSV exports.
+
+If a provider is missing, choose **Add provider**. Run `codex login` or `claude auth login` in a terminal under the same user and CLI environment as Agent Monitor, then choose **Check again**. The profile follows the active CLI account even when you import history from a different directory. Local history remains accessible without signing in.
+
+The meters show the percentage remaining in each provider-reported window. A reset time that has passed needs a refresh for a new reading. Some sign-in methods have no subscription limits. Claude Code's experimental `get_usage` request may be unavailable in some versions. You can also check `/usage` in Claude Code or `/status` in Codex.
+
 ## Dashboard and local operations
 
 Overview, Sessions, Analytics, Projects, Models and Settings read local API data. Sessions supports history and activity drilldown. Models manages historical pricing. The export dialog can download session summaries, token usage, estimated costs, activity metadata, or model pricing. Settings creates full SQLite backups to local storage.

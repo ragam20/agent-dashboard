@@ -464,6 +464,7 @@
   @media (max-width: 840px) {
     .app-frame {
       grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
     }
     .sidebar {
       position: static;
@@ -494,7 +495,7 @@
     }
     .main-nav {
       display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       grid-column: 1 / -1;
       padding-bottom: var(--space-2);
     }
@@ -513,14 +514,18 @@
     }
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 760px) {
     .main-nav {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      display: flex;
+      flex-wrap: wrap;
     }
     .nav-item {
+      flex: 1 0 22%;
       min-height: 34px;
       padding-block: var(--space-1);
     }
+  }
+  @media (max-width: 640px) {
     .page-heading {
       flex-wrap: wrap;
     }
@@ -547,10 +552,15 @@
     }
   }
 
-  @media (max-width: 380px) {
+  @media (max-width: 460px) {
+    .nav-item {
+      padding-inline: var(--space-1);
+    }
     .nav-item svg {
       display: none;
     }
+  }
+  @media (max-width: 380px) {
     .topbar button span {
       display: none;
     }
