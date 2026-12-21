@@ -123,7 +123,7 @@ export function DeleteSessionDialog({
                   </p>
                 )}
                 <p>
-                  Automatic sync will keep these sessions excluded. Original JSONL files stay
+                  Automatic sync will keep these sessions excluded. Original history files stay
                   untouched. You can reimport from Settings if those files are still available.
                 </p>
               </>

@@ -12,13 +12,16 @@ import {
 import { TableCell, TableRow } from "@/components/ui/table";
 import type { OverviewData } from "@/types/overview";
 import type { AnalyticsData } from "@/types/analytics";
+import { catalog } from "@/types/agent";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { money, compact, tokenCount } from "@/lib/formatters";
 import { Empty, DashboardTable } from "./dashboard";
 
 const agents = [
-  { id: "codex", label: "Codex", color: "var(--chart-codex)" },
-  { id: "claude-code", label: "Claude Code", color: "var(--chart-claude)" },
+  { id: "codex", color: "var(--chart-codex)", dash: undefined },
+  { id: "claude-code", color: "var(--chart-claude)", dash: "6 4" },
+  { id: "grok", color: "var(--chart-grok)", dash: "2 3" },
+  { id: "gemini", color: "var(--chart-gemini)", dash: "9 3 2 3" },
 ] as const;
 const intervals = { hour: "Hourly", day: "Daily", week: "Weekly", month: "Monthly" };
 
@@ -35,7 +38,9 @@ export function Trend({
 }) {
   const { params } = useDashboard();
   const selected = params.get("agent");
-  const series = agents.filter(({ id }) => !selected || id === selected);
+  const series = agents
+    .filter(({ id }) => (selected ? id === selected : trend.some((point) => point.byAgent[id])))
+    .map((item) => ({ ...item, label: catalog[item.id].name }));
   const { granularity, timezone } = period;
   const title = bars
     ? intervals[granularity] + " token usage"
@@ -80,17 +85,15 @@ export function Trend({
       <figcaption>
         <h2>{title}</h2>
         <div className="chart-key">
-          {series.map(({ id, label, color }) => (
+          {series.map(({ id, label, color, dash }) => (
             <span key={id}>
-              <i
-                className={bars ? "bar-key" : undefined}
-                aria-hidden
-                style={
-                  bars
-                    ? { background: color }
-                    : { borderTop: "2px " + (id === "codex" ? "solid " : "dashed ") + color }
-                }
-              />
+              {bars ? (
+                <i className="bar-key" aria-hidden style={{ background: color }} />
+              ) : (
+                <svg width="26" height="8" aria-hidden>
+                  <path d="M0 4H26" stroke={color} strokeWidth="2" strokeDasharray={dash} />
+                </svg>
+              )}
               {label}
             </span>
           ))}
@@ -101,12 +104,12 @@ export function Trend({
       ) : (
         <>
           <div className="chart-scroll">
-            <div style={{ minWidth: points.length * (bars ? 18 : 6) }}>
+            <div style={{ minWidth: points.length * (bars ? Math.max(18, series.length * 8) : 6) }}>
               <ResponsiveContainer width="100%" height={240}>
                 <Chart
                   data={points}
                   margin={{ top: 12, right: 12, left: 0, bottom: 0 }}
-                  barGap={4}
+                  barGap={series.length > 2 ? 2 : 4}
                   barCategoryGap="21%"
                   accessibilityLayer
                   title={title + (cost ? " (USD)" : " (tokens)")}
@@ -153,7 +156,7 @@ export function Trend({
                       ) : null;
                     }}
                   />
-                  {series.map(({ id, label, color }) =>
+                  {series.map(({ id, label, color, dash }) =>
                     bars ? (
                       <Bar
                         key={id}
@@ -170,7 +173,7 @@ export function Trend({
                         dataKey={id}
                         stroke={color}
                         strokeWidth={2}
-                        strokeDasharray={id === "claude-code" ? "6 4" : undefined}
+                        strokeDasharray={dash}
                         dot={{ r: 3, fill: "var(--surface)", strokeDasharray: "none" }}
                         connectNulls={false}
                         isAnimationActive={false}

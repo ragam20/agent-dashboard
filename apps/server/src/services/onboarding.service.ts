@@ -15,8 +15,7 @@ import {
   type SourceInput,
   type SourceStatus,
 } from "../types/onboarding.dto.ts";
-
-const names = { codex: "Codex", "claude-code": "Claude Code" };
+import { catalog } from "../types/agent-catalog.ts";
 
 function directoryStatus(directory: string): SourceStatus {
   try {
@@ -98,11 +97,16 @@ export class OnboardingService {
         const status = directoryStatus(directory);
         return {
           agentId,
-          name: names[agentId],
+          name: catalog[agentId].name,
+          hasHistory: this.repository.hasHistory(agentId),
           directory,
           automaticDirectory: automatic,
           discoveryType: source?.discoveryType ?? "automatic",
-          enabled: source?.enabled ?? (settings.autoEnableSources && status === "detected"),
+          enabled:
+            source?.enabled ??
+            (settings.onboardingCompletedAt === null &&
+              settings.autoEnableSources &&
+              status === "detected"),
           status,
         };
       }),

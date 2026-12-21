@@ -1,3 +1,4 @@
+import { groups } from "@/types/agent";
 import { RefreshButton } from "@/components/layout/shell";
 import { useEffect, useState } from "react";
 import { AddProvider } from "@/features/providers/components/add-provider";
@@ -24,8 +25,9 @@ export default function Providers() {
           <RefreshButton providers />
         </div>
       </header>
+      <h2>{groups.subscription}</h2>
       {visible.length ? (
-        <div className={visible.length === 2 ? "two-columns" : "grid"}>
+        <div className={visible.length >= 2 ? "two-columns" : "grid"}>
           {visible.map((provider) => (
             <ProviderProfile key={provider.id} provider={provider} now={now} />
           ))}
@@ -34,8 +36,7 @@ export default function Providers() {
         <section className="panel">
           <h2>No providers connected</h2>
           <p className="muted mt-1">
-            Add Codex or Claude Code to see your plan and usage limits. Your local history stays
-            available.
+            Add a provider to see your plan and usage limits. Your local history stays available.
           </p>
         </section>
       )}

@@ -9,8 +9,8 @@ export function IngestionSummary({
   return (
     <>
       <p className="muted text-xs">
-        Counts from this run. Each skipped or failed input event is one JSONL record. A valid record
-        can produce multiple activity events.
+        Counts from this run. Each skipped or failed input event is one source record. A valid
+        record can produce multiple activity events.
       </p>
       <Facts
         items={[

@@ -15,7 +15,8 @@ export type AgentId = z.infer<typeof agentParamsSchema>["id"];
 
 export interface QuotaWindow {
   label: string;
-  remainingPercent: number;
+  remainingPercent: number | null;
+  remainingAmount?: number;
   resetsAt: number | null;
 }
 

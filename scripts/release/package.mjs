@@ -141,7 +141,7 @@ try {
     type: "module",
     license: root.license,
     private: !process.env.AGENT_DASHBOARD_NPM_PACKAGE,
-    description: "Local dashboard for Codex and Claude Code",
+    description: "Local dashboard for Codex, Claude Code, Grok and Gemini via Antigravity CLI",
     engines: { node: "26.x" },
     os: ["linux"],
     cpu: ["x64"],

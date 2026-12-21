@@ -20,6 +20,7 @@ export const envSchema = z.object({
     .optional()
     .transform((value) => value || undefined),
   CODEX_HOME: optionalAgentDirectory,
+  GROK_HOME: optionalAgentDirectory,
   CLAUDE_CONFIG_DIR: optionalAgentDirectory,
 });
 

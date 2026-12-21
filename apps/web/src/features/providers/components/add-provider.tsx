@@ -13,11 +13,7 @@ import {
 import type { ProviderId } from "@/types/provider";
 import { connectProfile } from "../api/connect-profile";
 import type { Provider } from "../hooks/use-providers";
-
-const instructions = {
-  codex: { command: "codex login", install: "https://developers.openai.com/codex/cli/" },
-  "claude-code": { command: "claude auth login", install: "https://code.claude.com/docs/en/setup" },
-};
+import { catalog, groups } from "@/types/agent";
 
 export function AddProvider({ providers }: { providers: Provider[] }) {
   const [open, setOpen] = useState(false);
@@ -74,6 +70,9 @@ export function AddProvider({ providers }: { providers: Provider[] }) {
             <DialogDescription>
               Choose a provider to connect through its CLI on this machine.
             </DialogDescription>
+            <h3 className="muted text-xs font-medium tracking-wide uppercase">
+              {groups.subscription}
+            </h3>
             {available.map(({ id, profile }) => (
               <Button
                 key={id}
@@ -84,7 +83,12 @@ export function AddProvider({ providers }: { providers: Provider[] }) {
                   if (profile?.status === "disconnected") connect.mutate(id);
                 }}
               >
-                <AgentBadge id={id} />
+                <span className="grid gap-1 text-left">
+                  <AgentBadge id={id} />
+                  {catalog[id].detail && (
+                    <span className="muted text-xs whitespace-normal">{catalog[id].detail}</span>
+                  )}
+                </span>
                 <span className="muted flex items-center gap-1 text-xs">
                   {profile?.status === "disconnected"
                     ? "Connect"
@@ -108,7 +112,7 @@ export function AddProvider({ providers }: { providers: Provider[] }) {
                   {missing && (
                     <>
                       The CLI was not found.{" "}
-                      <a href={instructions[provider.id].install} rel="noreferrer" target="_blank">
+                      <a href={catalog[provider.id].install} rel="noreferrer" target="_blank">
                         Install {provider.name}
                         <ArrowUpRight className="inline size-3" />
                       </a>{" "}
@@ -122,13 +126,13 @@ export function AddProvider({ providers }: { providers: Provider[] }) {
             </DialogDescription>
             {!failed && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted p-3">
-                <code className="mono select-all">{instructions[provider.id].command}</code>
+                <code className="mono select-all">{catalog[provider.id].login}</code>
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={async () => {
                     try {
-                      await navigator.clipboard.writeText(instructions[provider.id].command);
+                      await navigator.clipboard.writeText(catalog[provider.id].login);
                       setCopied(true);
                     } catch {
                       setCopied(false);

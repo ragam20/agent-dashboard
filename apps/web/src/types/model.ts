@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { agentId } from "@/types/agent";
 import { costSummary } from "./cost";
 import { countSchema, pagination, tokens } from "./session";
 const time = countSchema.nullable();
@@ -8,7 +9,7 @@ export const modelsResponse = z.object({
   items: z.array(
     z.object({
       id: z.uuid().nullable(),
-      agentId: z.enum(["codex", "claude-code"]),
+      agentId,
       identifier: z.string().nullable(),
       name: z.string(),
       firstSeenAt: time,

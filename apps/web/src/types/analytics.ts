@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { agentId } from "@/types/agent";
 import { overview, cache, averageTokens, agentValues } from "./overview";
 import { tokens, countSchema, decimal } from "./session";
 import { costSummary } from "./cost";
@@ -31,9 +32,7 @@ export const analytics = overview
       reasoningCoverage: ratio,
       reasoningPartial: z.boolean(),
       outputPartial: z.boolean(),
-      models: z.array(
-        group.extend({ agentId: z.enum(["codex", "claude-code"]), cost: costSummary }),
-      ),
+      models: z.array(group.extend({ agentId, cost: costSummary })),
       efforts: z.array(group),
     }),
     cost: z.object({

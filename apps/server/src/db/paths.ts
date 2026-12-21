@@ -30,6 +30,8 @@ export function automaticDirectories() {
   return {
     codex: resolve(env.CODEX_HOME ?? join(homedir(), ".codex"), "sessions"),
     "claude-code": resolve(env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects"),
+    grok: resolve(env.GROK_HOME ?? join(homedir(), ".grok"), "sessions"),
+    gemini: join(homedir(), ".gemini", "antigravity-cli", "conversations"),
   };
 }
 

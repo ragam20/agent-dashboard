@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TableRow, TableCell } from "@/components/ui/table";
-import { AgentSelect } from "./reimport-session-form";
+import { AgentSelect } from "@/components/agent-select";
+import { useDashboard } from "@/hooks/use-dashboard";
 import { useExcludedSessions } from "../hooks/use-excluded-sessions";
 import type { Reimport } from "../hooks/use-reimport-session";
 export function ExcludedSessionsTable({
@@ -15,6 +16,7 @@ export function ExcludedSessionsTable({
   mutation: Reimport;
   disabled: boolean;
 }) {
+  const { configuration } = useDashboard();
   const [agent, setAgent] = useState("");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -40,6 +42,8 @@ export function ExcludedSessionsTable({
       >
         <div className="flex flex-wrap gap-3 pb-4">
           <AgentSelect
+            label="Filter excluded sessions by agent"
+            sources={configuration.sources}
             all
             value={agent}
             change={(value) => {

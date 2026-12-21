@@ -4,6 +4,7 @@ import type { DashboardDatabase } from "../db/index.ts";
 import { HttpException } from "../exceptions/http.exception.ts";
 import { IngestionRepository } from "../repositories/ingestion.repository.ts";
 import { IngestionService } from "./ingestion.service.ts";
+import { watchedFile } from "./ingestion/files.ts";
 import { rejectedEvents } from "./ingestion/input.ts";
 
 export class SyncService {
@@ -53,7 +54,8 @@ export class SyncService {
           ignoreInitial: true,
           followSymlinks: false,
           disableGlobbing: true,
-          ignored: (path: string, stats?: Stats) => !!stats?.isFile() && !path.endsWith(".jsonl"),
+          ignored: (path: string, stats?: Stats) =>
+            !!stats?.isFile() && !watchedFile(source.agentId, path),
         });
         this.watchers.set(id, watcher);
         const active = () => this.watchers.get(id) === watcher;
@@ -69,7 +71,7 @@ export class SyncService {
         watcher.on("all", (event, path) => {
           if (!active()) return;
           if (event === "unlinkDir" && path === root) lost();
-          else if (event.endsWith("Dir") || path.endsWith(".jsonl")) this.schedule(id);
+          else if (event.endsWith("Dir") || watchedFile(source.agentId, path)) this.schedule(id);
         });
       } catch {
         this.detach(id);

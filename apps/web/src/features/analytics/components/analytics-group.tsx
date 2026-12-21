@@ -19,6 +19,7 @@ import {
   type Metric,
 } from "@/features/dashboard/components/metric-comparison";
 import { paths } from "@/config/paths";
+import { agentName } from "@/types/agent";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { averageTokens, count, duration, percentage, tokenCount } from "@/lib/formatters";
 import type { AnalyticsData } from "@/types/analytics";
@@ -66,8 +67,7 @@ function Breakdown({ token }: { token: AnalyticsData["token"] }) {
   );
 }
 type Model = AnalyticsData["model"]["models"][number];
-const modelName = (row: Model) =>
-  row.name + " · " + (row.agentId === "codex" ? "Codex" : "Claude Code");
+const modelName = (row: Model) => row.name + " · " + agentName(row.agentId);
 export function AnalyticsGroup({ data, group }: { data: AnalyticsData; group: string }) {
   const { link } = useDashboard();
   const { token, model, cost, activity, comparison, period } = data;
@@ -94,7 +94,7 @@ export function AnalyticsGroup({ data, group }: { data: AnalyticsData; group: st
               <>
                 {activity.errorsPartial && partial}
                 {activity.errors === null || activity.errorsPartial
-                  ? "Claude Code does not report explicit errors."
+                  ? "Only Codex reports explicit errors here."
                   : "Explicit error events only."}
                 {delta("errors")}
               </>

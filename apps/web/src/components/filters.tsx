@@ -1,6 +1,7 @@
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { agentName } from "@/types/agent";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDashboardFilters } from "@/features/dashboard/hooks/use-dashboard-filters";
@@ -41,7 +42,7 @@ export function Filters({ search = false }: { search?: boolean }) {
   const { labels, options } = useMemo(() => {
     const labels: Record<string, string> = { unknown: "Unknown" };
     for (const model of data?.models ?? [])
-      labels[model.id] = model.name + " · " + (model.agentId === "codex" ? "Codex" : "Claude Code");
+      labels[model.id] = model.name + " · " + agentName(model.agentId);
     for (const project of data?.projects ?? [])
       labels[project.id] = project.name + " · " + project.directory;
     const options: Record<string, [string, string[]]> = {

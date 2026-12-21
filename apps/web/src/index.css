@@ -87,6 +87,8 @@
   --subtle: #6a675d;
   --chart-codex: var(--primary);
   --chart-claude: #d75c33;
+  --chart-grok: #45434f;
+  --chart-gemini: #3e70ae;
   --success: #23714e;
   --error: #b0372b;
   --warning: #895808;
@@ -366,31 +368,12 @@
     color: var(--on-surface);
   }
   .report-controls,
-  .date-controls,
-  .agent-tabs {
+  .date-controls {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     max-width: 100%;
-  }
-  .agent-tabs {
-    margin-right: 8px;
-    gap: 0;
-  }
-  .agent-tabs button {
-    padding: 6px 12px;
-    color: var(--on-surface);
-    font: 500 13px/20px var(--sans);
-    border-block: 2px solid transparent;
-  }
-  .agent-tabs button:hover {
-    color: var(--primary-hover);
-  }
-  .agent-tabs button[aria-pressed="true"] {
-    border-bottom-color: var(--primary);
-    color: var(--primary);
-    font-weight: 600;
   }
   .page-content {
     display: grid;
@@ -547,12 +530,6 @@
     .report-controls {
       width: 100%;
     }
-    .agent-tabs {
-      margin-right: 0;
-    }
-    .agent-tabs button {
-      padding-inline: 8px;
-    }
   }
   @media (max-width: 1024px) {
     .overview-grid {
@@ -577,12 +554,6 @@
     .two-columns,
     .overview-metrics {
       grid-template-columns: minmax(0, 1fr);
-    }
-    .agent-tabs {
-      width: 100%;
-    }
-    .agent-tabs button {
-      flex: 1 0 auto;
     }
     .overview-metrics {
       gap: 12px;
@@ -718,6 +689,17 @@
   .agent-claude-code .agent-mark {
     background: var(--secondary);
     color: var(--chart-claude);
+  }
+
+  .agent-grok .agent-mark,
+  .running-icon.grok {
+    color: var(--chart-grok);
+    background: #e9e7e6;
+  }
+  .agent-gemini .agent-mark,
+  .running-icon.gemini {
+    color: var(--chart-gemini);
+    background: #e3ebf6;
   }
 
   .section-link,
@@ -1126,6 +1108,14 @@ select {
 [data-agent="claude-code"] [data-slot="progress-indicator"] {
   background: var(--chart-claude);
 }
+[data-agent="grok"] [data-slot="progress-indicator"],
+.bar-track > span.grok {
+  background: var(--chart-grok);
+}
+[data-agent="gemini"] [data-slot="progress-indicator"],
+.bar-track > span.gemini {
+  background: var(--chart-gemini);
+}
 [data-slot="progress-track"],
 [data-slot="progress-indicator"] {
   border-radius: 2px;
@@ -1299,7 +1289,6 @@ select {
   :root {
     --control-height: 44px;
   }
-  .agent-tabs button,
   .section-tabs a,
   .filter-option,
   [data-slot="select-item"],
@@ -1327,9 +1316,6 @@ select {
     align-items: center;
   }
 
-  .agent-tabs button {
-    white-space: nowrap;
-  }
   .mobile-nav .brand {
     font-size: 18px;
     padding-right: 24px;

@@ -1,6 +1,13 @@
 import { Badge } from "@/components/ui/badge";
 import type { ReactNode } from "react";
-import { ChartNoAxesColumn, ChevronRight, SquareTerminal, type LucideIcon } from "lucide-react";
+import {
+  ChartNoAxesColumn,
+  ChevronRight,
+  Orbit,
+  Sparkle,
+  SquareTerminal,
+  type LucideIcon,
+} from "lucide-react";
 import { Link } from "react-router";
 import {
   Table,
@@ -10,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { agentName } from "@/types/agent";
 import claude from "@/assets/claude-mark.svg";
 import { compact, tokenCount } from "@/lib/formatters";
 import type { Status } from "@/types/dashboard";
@@ -97,11 +105,15 @@ export function AgentBadge({ id }: { id: string }) {
       <span className="agent-mark">
         {id === "claude-code" ? (
           <img src={claude} alt="" width={14} />
+        ) : id === "grok" ? (
+          <Orbit size={15} />
+        ) : id === "gemini" ? (
+          <Sparkle fill="currentColor" size={15} />
         ) : (
           <SquareTerminal size={14} />
         )}
       </span>
-      {id === "claude-code" ? "Claude Code" : id === "codex" ? "Codex" : id}
+      {agentName(id)}
     </Badge>
   );
 }

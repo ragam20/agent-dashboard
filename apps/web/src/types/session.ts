@@ -1,5 +1,6 @@
 import { costSummary } from "./cost";
 import { z } from "zod";
+import { agentId } from "@/types/agent";
 
 export const countSchema = z.int().nonnegative();
 export const decimal = z.string().regex(/^\d+$/);
@@ -15,7 +16,7 @@ export const project = z.object({ id: z.string(), name: z.string(), directory: z
 export const status = z.enum(["Running", "Idle", "Unknown"]);
 export const identity = z.object({
   id: z.string(),
-  agentId: z.enum(["codex", "claude-code"]),
+  agentId,
   externalId: z.string(),
   project: project.nullable(),
   status,

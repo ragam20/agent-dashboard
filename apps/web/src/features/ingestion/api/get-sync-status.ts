@@ -1,5 +1,6 @@
 import axios from "axios";
 import { z } from "zod";
+import { agentId } from "@/types/agent";
 import { diagnosticLabels, type IngestionDiagnostic } from "@/types/ingestion";
 import type { ApiResponse } from "@/types/response";
 
@@ -9,7 +10,7 @@ const timestamp = count.max(8640000000000000).nullable();
 const diagnostic = z.enum(Object.keys(diagnosticLabels) as IngestionDiagnostic[]);
 const source = z.object({
   sourceId: z.string().min(1),
-  agentId: z.enum(["codex", "claude-code"]),
+  agentId,
   enabled: z.boolean(),
   watching: z.boolean(),
   syncing: z.boolean(),

@@ -92,7 +92,7 @@ function ResetAction({ scope, disabled }: { scope: ResetRequest["scope"]; disabl
           <DialogDescription>
             {factory
               ? "This permanently clears imported sessions, usage, exclusions, custom prices and settings. Setup restarts with all sources off."
-              : "Codex and Claude Code profiles will stay disconnected until you use Add provider. Your history and sync settings stay in place."}
+              : "All provider profiles will stay disconnected until you use Add provider. Your history and sync settings stay in place."}
           </DialogDescription>
           <p>Original session files, CLI sign-ins and existing backups stay on this machine.</p>
           {factory && (

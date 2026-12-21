@@ -15,6 +15,8 @@ colors:
   muted: "#6A675D"
   chart-codex: "#106753"
   chart-claude: "#D75C33"
+  chart-grok: "#45434F"
+  chart-gemini: "#3E70AE"
   success: "#23714E"
   error: "#B0372B"
   warning: "#895808"
@@ -58,9 +60,9 @@ rounded:
 
 ## Overview
 
-Agent Monitor is a personal, local-first web application for monitoring AI coding agents such as Codex and Claude Code.
+Agent Monitor is a personal, local-first web application for monitoring AI coding agents including Codex, Claude Code, Grok and Gemini via Antigravity CLI.
 
-The Paper theme takes its cues from a printed weekly report. Warm ivory surfaces, serif headings, and fine horizontal rules give the page structure. Forest green highlights the main action and the lead metric. Terracotta distinguishes Claude Code from Codex in charts.
+The Paper theme takes its cues from a printed weekly report. Warm ivory surfaces, serif headings, and fine horizontal rules give the page structure. Forest green highlights the main action and the lead metric. Terracotta, graphite and blue distinguish Claude Code, Grok and Gemini in charts.
 
 Make three questions easy to answer at a glance. How much did the agents use, what did it cost, and which sessions contributed most?
 
@@ -80,6 +82,8 @@ Make three questions easy to answer at a glance. How much did the agents use, wh
 - **Muted** (#6A675D) — Timestamps, metadata, and secondary axis labels.
 - **Chart Codex** (#106753) — Codex bars, lines, and legend markers.
 - **Chart Claude** (#D75C33) — Claude Code bars, lines, and legend markers. Use ink for the accompanying text.
+- **Chart Grok** (#45434F) — Grok bars, lines, and legend markers.
+- **Chart Gemini** (#3E70AE) — Gemini bars, lines, and legend markers.
 - **Success** (#23714E) — Completed sessions and successful imports.
 - **Error** (#B0372B) — Failed operations and validation errors.
 - **Warning** (#895808) — Pending approvals and incomplete imports.
@@ -122,7 +126,10 @@ Make three questions easy to answer at a glance. How much did the agents use, wh
 - Use 4–8px between labels and inputs, 16px between fields, and 8px between related buttons.
 - Keep desktop controls 36px tall and provide touch targets of at least 44px on mobile.
 - Use a solid forest green fill for the main action and a light neutral fill for secondary actions.
-- Mark the selected agent filter with a 2px green underline and a stronger label weight.
+- Use a single-select agent dropdown beside the date range. Show **All agents** first in reports. Group eligible agents under **Use a subscription** and hide empty groups.
+- Include enabled sources and agents with saved sessions regardless of CLI sign-in. Mark the selection with a check and an accent background.
+- In the menu and **Add provider**, show Gemini with the caption “via Antigravity CLI”. Keep the closed control compact.
+- Display one profile per provider in two columns on desktop and one on narrow screens.
 - Give keyboard focus a visible 2px primary outline with a 2px offset.
 
 ### Typography Spacing
@@ -142,8 +149,8 @@ Make three questions easy to answer at a glance. How much did the agents use, wh
 
 ### Charts & Analytics
 
-- Compare daily token use with grouped bars. Keep Codex on the left and Claude Code on the right, with a visible gap between bars.
-- For trend lines, use a solid line for Codex and a dashed line for Claude Code. Keep the same agent colors across all views.
+- Compare daily token use with grouped bars. Order visible series as Codex, Claude Code, Grok and Gemini with a gap between bars.
+- For trend lines, use solid for Codex, dashed for Claude Code, dotted for Grok and dash-dot for Gemini. Keep the same agent colors across all views.
 - Label units and dates. Use compact axis labels and show exact values on hover, tap, or keyboard focus.
 - Label estimated costs explicitly. Show missing data as unavailable and reserve zero for measured zero usage.
 - Apply the selected agent and date range consistently to the summary, charts, and session table.

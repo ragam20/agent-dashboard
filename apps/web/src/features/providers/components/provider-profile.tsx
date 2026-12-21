@@ -1,5 +1,6 @@
 import { RefreshCw } from "lucide-react";
 import { format, formatDistance } from "date-fns";
+import { catalog } from "@/types/agent";
 import { AgentBadge } from "@/components/dashboard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ export function ProviderProfile({ provider, now }: { provider: Provider; now: nu
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="[&_[data-slot=badge]]:text-base [&_.agent-mark]:size-7">
           <AgentBadge id={id} />
+          {catalog[id].detail && <span className="muted block text-xs">{catalog[id].detail}</span>}
         </h2>
         {connected && (
           <Badge className="status-badge bg-accent text-[var(--success)]">
@@ -54,7 +56,7 @@ export function ProviderProfile({ provider, now }: { provider: Provider; now: nu
               )}
             </div>
           )}
-          {profile.limits.map(({ label, remainingPercent, resetsAt }, i) => {
+          {profile.limits.map(({ label, remainingPercent, remainingAmount, resetsAt }, i) => {
             const expired = resetsAt !== null && resetsAt <= now;
             return (
               <div key={label + i} className="grid gap-2">
@@ -62,7 +64,10 @@ export function ProviderProfile({ provider, now }: { provider: Provider; now: nu
                   <h3 className="wrap-anywhere">{label}</h3>
                   {!expired && (
                     <span className="mono font-semibold">
-                      {Number(remainingPercent.toFixed(1))}% left
+                      {remainingPercent === null
+                        ? remainingAmount
+                        : Number(remainingPercent.toFixed(1)) + "%"}{" "}
+                      left
                     </span>
                   )}
                 </div>
@@ -72,11 +77,13 @@ export function ProviderProfile({ provider, now }: { provider: Provider; now: nu
                   </p>
                 ) : (
                   <>
-                    <Progress
-                      aria-label={label + " remaining"}
-                      value={remainingPercent}
-                      className="**:data-[slot=progress-track]:h-2"
-                    />
+                    {remainingPercent !== null && (
+                      <Progress
+                        aria-label={label + " remaining"}
+                        value={remainingPercent}
+                        className="**:data-[slot=progress-track]:h-2"
+                      />
+                    )}
                     {resetsAt !== null && (
                       <time
                         className="mono muted"
@@ -100,8 +107,7 @@ export function ProviderProfile({ provider, now }: { provider: Provider; now: nu
             <p className="muted text-sm" role="status">
               {profile.usage === "unsupported"
                 ? "This sign-in method does not provide subscription limits."
-                : "Usage unavailable. Try refreshing or run " +
-                  (id === "codex" ? "/status in Codex." : "/usage in Claude Code.")}
+                : "Usage unavailable. Try refreshing or run " + catalog[id].usage + "."}
             </p>
           )}
         </>

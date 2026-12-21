@@ -18,6 +18,7 @@ import { env } from "@/config/env";
 import { paths } from "@/config/paths";
 import { dateKey, presets } from "@/lib/dates";
 import { useDashboard } from "@/hooks/use-dashboard";
+import { AgentSelect } from "@/components/agent-select";
 import { Filters } from "@/components/filters";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -208,20 +209,21 @@ export function RefreshButton({ providers = false }: { providers?: boolean }) {
 
 function ReportControls({ path }: { path: string }) {
   const { configuration, params, update } = useDashboard();
-  const options = [{ agentId: "", name: "All agents" }, ...configuration.sources];
+  const options = configuration.sources.filter((s) => s.enabled || s.hasHistory);
+  const selected = params.get("agent") ?? "";
+  const agent = options.find((s) => s.agentId === selected)?.agentId ?? "";
+  useEffect(() => {
+    if (selected && !agent) update({ agent: null }, true);
+  }, [selected, agent, update]);
   return (
     <div className="report-controls">
-      <div className="agent-tabs" role="group" aria-label="Agent profile">
-        {options.map(({ agentId, name }) => (
-          <button
-            key={agentId}
-            aria-pressed={(params.get("agent") ?? "") === agentId}
-            onClick={() => update({ agent: agentId || null })}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
+      <AgentSelect
+        label="Agent profile"
+        sources={options}
+        all
+        value={agent}
+        change={(id) => update({ agent: id || null })}
+      />
       {path !== paths.settings && (
         <Dates key={JSON.stringify([params.get("range"), params.get("from"), params.get("to")])} />
       )}

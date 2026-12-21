@@ -12,7 +12,8 @@ export const providerProfile = z.discriminatedUnion("status", [
     limits: z.array(
       z.object({
         label: z.string(),
-        remainingPercent: z.number().min(0).max(100),
+        remainingPercent: z.number().min(0).max(100).nullable(),
+        remainingAmount: z.number().nonnegative().optional(),
         resetsAt: z.number().nullable(),
       }),
     ),

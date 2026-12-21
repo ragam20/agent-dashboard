@@ -57,6 +57,15 @@ export class OnboardingRepository {
     );
   }
 
+  hasHistory(agentId: string) {
+    return !!this.db
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(eq(sessions.agentId, agentId))
+      .limit(1)
+      .get();
+  }
+
   findSources() {
     return this.db.select().from(agentSources).where(eq(agentSources.current, true)).all();
   }

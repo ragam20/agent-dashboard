@@ -97,7 +97,7 @@ export default function Settings() {
           />
           {sync.sources.length > 0 && !sync.failed && (
             <p className="muted text-xs">
-              Saved totals are shown for each source. Skipped and failed input events count JSONL
+              Saved totals are shown for each source. Skipped and failed input events count source
               records in retained file diagnostics.
             </p>
           )}

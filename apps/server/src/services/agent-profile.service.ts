@@ -264,10 +264,192 @@ async function claudeProfile(signal: AbortSignal): Promise<AgentProfile> {
   return profile;
 }
 
+const grokBilling = z.object({
+  subscription_tier: z.string().nullish(),
+  config: z
+    .object({
+      creditUsagePercent: z.number().nonnegative().nullish(),
+      currentPeriod: z.object({ type: z.string().nullish(), end: z.string().nullish() }).nullish(),
+      billingPeriodEnd: z.string().nullish(),
+      monthlyLimit: z.object({ val: z.number().positive() }).nullish().catch(null),
+      used: z.object({ val: z.number().nonnegative().default(0) }).nullish(),
+      prepaidBalance: z.object({ val: z.number().default(0) }).nullish(),
+    })
+    .nullish(),
+});
+
+async function grokProfile(signal: AbortSignal): Promise<AgentProfile> {
+  const child = cli("grok", ["agent", "stdio"], { cancelSignal: signal });
+  if (!child.pid) {
+    const exit = await child;
+    return { status: exit.failed && exit.code === "ENOENT" ? "not_installed" : "error" };
+  }
+  const request = (id: number, method: string, params: object) =>
+    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
+  let profile: ConnectedProfile | undefined;
+  try {
+    const lines = createInterface({ input: child.stdout, signal });
+    request(1, "initialize", {
+      protocolVersion: 1,
+      clientCapabilities: {},
+      clientInfo: { name: "agent-monitor", version: "0.1.0" },
+    });
+    for await (const line of lines) {
+      const reply = z
+        .object({
+          id: z.int(),
+          result: z.unknown().optional(),
+          error: z
+            .object({ code: z.int(), message: z.string(), data: z.unknown().optional() })
+            .optional(),
+        })
+        .safeParse(JSON.parse(line));
+      if (!reply.success) continue;
+      const { id, result, error } = reply.data;
+      if (error) {
+        const message = error.message + " " + (typeof error.data === "string" ? error.data : "");
+        if (
+          error.code === -32000 ||
+          needsLogin(message) ||
+          /auth(entication)? required/i.test(message)
+        )
+          return { status: "signed_out" };
+        break;
+      }
+      if (id === 1) {
+        const { authMethods, _meta } = z
+          .object({
+            authMethods: z.array(z.object({ id: z.string() })),
+            _meta: z.object({ defaultAuthMethodId: z.string().nullish() }).nullish(),
+          })
+          .parse(result);
+        const method = _meta?.defaultAuthMethodId ?? authMethods[0]?.id;
+        if (method === "xai.api_key") return { ...connected(), usage: "unsupported" };
+        if (!authMethods.some((m) => m.id === "cached_token")) return { status: "signed_out" };
+        // ACP authenticate can start an interactive login. Only request read-only billing.
+        profile = connected();
+        request(2, "_x.ai/billing", {});
+      } else if (id === 2 && profile) {
+        const { config, subscription_tier } = grokBilling.parse(result);
+        profile.plan = subscription_tier ?? null;
+        if (!config) return profile;
+        const percent =
+          config.creditUsagePercent ??
+          (config.monthlyLimit && config.used
+            ? (100 * config.used.val) / config.monthlyLimit.val
+            : null);
+        const period = config.currentPeriod;
+        const label = period?.type?.endsWith("WEEKLY")
+          ? "Weekly"
+          : period?.type?.endsWith("MONTHLY") || (!period && config.monthlyLimit)
+            ? "Monthly"
+            : "Included credits";
+        if (percent !== null)
+          addLimit(
+            profile,
+            label,
+            percent,
+            Date.parse(period?.end ?? config.billingPeriodEnd ?? ""),
+          );
+        if (config.prepaidBalance)
+          profile.credits = "$" + (config.prepaidBalance.val / 100).toFixed(2);
+        return profile;
+      }
+    }
+  } catch {
+    // An older Grok CLI may not implement the billing extension.
+  } finally {
+    child.stdin.end();
+    child.kill("SIGTERM");
+  }
+  return profile ?? { status: "error" };
+}
+
+const agyBucket = z.object({
+  id: z.string(),
+  name: z.string().optional(),
+  window: z.string().optional(),
+  remaining_fraction: z.number().min(0).max(1).nullish(),
+  remaining_amount: z.number().nonnegative().nullish(),
+  reset_time: z.string().nullish(),
+  disabled: z.boolean().optional(),
+});
+const agyUsage = z.object({
+  status: z.literal("SUCCESS"),
+  command: z.object({
+    name: z.literal("usage"),
+    data: z.object({
+      groups: z.array(
+        z.object({
+          name: z.string().optional(),
+          buckets: z.array(agyBucket.nullable().catch(null)).optional(),
+        }),
+      ),
+    }),
+  }),
+});
+
+async function geminiProfile(signal: AbortSignal): Promise<AgentProfile> {
+  const auth = await cli("agy", ["login", "--status"], { cancelSignal: signal });
+  if (auth.failed && auth.code === "ENOENT") return { status: "not_installed" };
+  if (auth.exitCode === 1) return { status: "signed_out" };
+  if (auth.failed) return { status: "error" };
+  const email = auth.stdout.match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i)?.[0];
+  const profile = connected(email);
+  const result = await cli("agy", ["usage", "--json"], { cancelSignal: signal });
+  if (result.failed) {
+    if (needsLogin(result.stdout)) return { status: "signed_out" };
+    if (/API key/i.test(result.stdout)) profile.usage = "unsupported";
+    return profile;
+  }
+  try {
+    const { command } = agyUsage.parse(JSON.parse(result.stdout));
+    for (const group of command.data.groups) {
+      for (const bucket of group.buckets ?? []) {
+        if (!bucket || bucket.disabled) continue;
+        const family = group.name || (bucket.id.startsWith("3p-") ? "Claude and GPT" : "Gemini");
+        const window =
+          bucket.window === "5h"
+            ? "Session (5h)"
+            : bucket.window === "weekly"
+              ? "Weekly"
+              : bucket.name || bucket.window || bucket.id;
+        const label = family + " · " + window;
+        const reset = Date.parse(bucket.reset_time ?? "");
+        const resetsAt = reset > 0 ? reset : null;
+        if (bucket.remaining_fraction != null) {
+          profile.limits.push({
+            label,
+            remainingPercent: 100 * bucket.remaining_fraction,
+            resetsAt,
+          });
+        } else if (bucket.remaining_amount != null) {
+          profile.limits.push({
+            label,
+            remainingPercent: null,
+            remainingAmount: bucket.remaining_amount,
+            resetsAt,
+          });
+        }
+      }
+    }
+    if (profile.limits.length) profile.usage = "available";
+  } catch {
+    // A verified login can still lack machine-readable usage.
+  }
+  return profile;
+}
+
+const readers = {
+  codex: codexProfile,
+  "claude-code": claudeProfile,
+  grok: grokProfile,
+  gemini: geminiProfile,
+};
 export async function checkAgentProfile(id: AgentId): Promise<AgentProfile> {
   const signal = AbortSignal.timeout(15_000);
   try {
-    return await (id === "codex" ? codexProfile(signal) : claudeProfile(signal));
+    return await readers[id](signal);
   } catch {
     return { status: "error" };
   }
