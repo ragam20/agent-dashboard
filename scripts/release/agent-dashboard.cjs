@@ -2,7 +2,7 @@
 /**
  * CLI entry point for the checkout, npm package and Linux executable.
  * The providers command runs without starting the server or opening SQLite.
- * With no arguments, start the production server and request shutdown on SIGINT or SIGTERM.
+ * Start the production server on the default or requested port and stop on SIGINT or SIGTERM.
  */
 
 const { existsSync } = require("node:fs");
@@ -20,15 +20,20 @@ function load(name) {
 
 module.exports = async function run(args = process.argv.slice(2)) {
   const help = [
-    "Usage: agent-dashboard [providers | --help | --version]",
+    "Usage: agent-dashboard [--port <port> | providers | --help | --version]",
     "",
-    "  agent-dashboard            Start the local dashboard",
-    "  agent-dashboard providers  Show active accounts, remaining usage and reset times",
+    "  agent-dashboard              Start on the first available port from 3000",
+    "  agent-dashboard --port 8080  Use a fixed port (1-65535), overriding PORT",
+    "  agent-dashboard providers    Show active accounts, remaining usage and reset times",
+    "",
+    "Ports set with --port or PORT must be available.",
   ].join("\n");
   if (args.length === 1 && args[0] === "--version") return console.log(version);
   if (args.length === 1 && args[0] === "--help") return console.log(help);
   const providers = args.length === 1 && args[0] === "providers";
-  if (args.length && !providers) {
+  if (args.length === 2 && args[0] === "--port") {
+    process.env.PORT = args[1];
+  } else if (args.length && !providers) {
     console.error(help);
     process.exitCode = 1;
     return;
