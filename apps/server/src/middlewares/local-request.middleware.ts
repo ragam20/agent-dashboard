@@ -20,7 +20,7 @@ export const localRequest: RequestHandler = (req, _res, next) => {
   ) {
     throw new HttpException(
       403,
-      "Reopen Agent Monitor at its local dashboard address and try again.",
+      "Reopen Agent Dashboard at its local URL and try again.",
       "LOCAL_REQUEST_REQUIRED",
     );
   }

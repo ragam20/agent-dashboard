@@ -14,7 +14,7 @@ export type ExportDataset = keyof typeof exportLabels;
 async function exportError(error: unknown) {
   const fallback = "Could not prepare the CSV. Try again.";
   if (!axios.isAxiosError<Blob>(error) || !error.response || error.response.status === 502) {
-    return "Could not reach Agent Monitor. Check that the local server is running and try again.";
+    return "Could not reach Agent Dashboard. Check that the local server is running and try again.";
   }
   if (!(error.response.data instanceof Blob)) return fallback;
   try {
@@ -51,9 +51,9 @@ export async function exportCsv({
     .trim()
     .toLowerCase();
   if (type !== "text/csv" || !(response.data instanceof Blob)) {
-    throw new Error("Agent Monitor returned an unexpected export response. Try again.");
+    throw new Error("Agent Dashboard returned an unexpected export response. Try again.");
   }
   const disposition = String(response.headers["content-disposition"] ?? "");
   const name = /(?:^|;)\s*filename\s*=\s*"?([\w.-]+\.csv)"?(?:\s*;|\s*$)/i.exec(disposition)?.[1];
-  return { blob: response.data, name: name ?? `agent-monitor-${dataset}.csv` };
+  return { blob: response.data, name: name ?? `agent-dashboard-${dataset}.csv` };
 }

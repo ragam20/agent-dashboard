@@ -67,7 +67,7 @@ export function IngestionStatus({
         )}
         {error === "unknown" && (
           <p>
-            Check that Agent Monitor is running and review the current sync status before trying
+            Check that Agent Dashboard is running and review the current sync status before trying
             again.
           </p>
         )}
@@ -75,7 +75,7 @@ export function IngestionStatus({
         {error === "conflict" && <p>Wait for the current sync to finish before trying again.</p>}
         {error === "failed" && (
           <p>
-            Agent Monitor couldn’t finish reading your session history. Try again or check your
+            Agent Dashboard couldn’t finish reading your session history. Try again or check your
             sources.
           </p>
         )}

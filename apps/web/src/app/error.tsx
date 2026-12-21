@@ -8,7 +8,7 @@ export default function ErrorPage({ retry, error }: { retry: () => void; error: 
       <p className="my-4">
         {isLocalRequestRequired(error)
           ? localRequestRequired
-          : "Check that Agent Monitor is running locally, then try again."}
+          : "Check that Agent Dashboard is running locally, then try again."}
       </p>
       <Button onClick={retry}>Try again</Button>
     </main>

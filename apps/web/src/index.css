@@ -283,6 +283,9 @@
     letter-spacing: -0.03em;
     text-decoration: none;
   }
+  .sidebar .brand {
+    font-size: 19px;
+  }
   .mobile-bar {
     display: none;
   }

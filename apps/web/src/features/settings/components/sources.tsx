@@ -246,7 +246,7 @@ export function Sources({
             {isLocalRequestRequired(mutation.error)
               ? localRequestRequired
               : (errors?.message ??
-                "Could not save sources. Check that Agent Monitor is running and try again.")}
+                "Could not save sources. Check that Agent Dashboard is running and try again.")}
           </p>
         )}
       <div className="flex flex-wrap items-center justify-end gap-3">

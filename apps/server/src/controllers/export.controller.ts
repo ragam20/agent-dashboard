@@ -15,7 +15,7 @@ export class ExportController {
     const query = exportQuery.parse(req.query);
     const headers = {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="agent-monitor-${query.dataset}.csv"`,
+      "Content-Disposition": `attachment; filename="agent-dashboard-${query.dataset}.csv"`,
       "Cache-Control": "no-store",
     };
     const { dataset } = query;

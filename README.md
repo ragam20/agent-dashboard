@@ -1,6 +1,6 @@
-# Agent Monitor
+# Agent Dashboard
 
-Agent Monitor is a local dashboard for Codex, Claude Code, Grok, and Gemini. It imports session history, tracks token usage and estimated costs, and shows provider quotas when available.
+Agent Dashboard imports local session history from Codex, Claude Code, Grok, and Gemini via Antigravity CLI. It tracks token usage and estimated costs and shows provider quotas when available.
 
 ## Features
 
@@ -69,17 +69,17 @@ Install Git, Node.js **26.x**, and pnpm **12.29.0**. Check the versions in your 
 
 ### Build from source
 
-Choose a directory where you want to keep the project. These instructions use the `feat/agents` branch.
+Choose a directory where you want to keep the project. Clone the default `main` branch and build the dashboard.
 
 ```sh
-git clone --branch feat/agents https://github.com/ragam20/agent-monitor.git
-cd agent-monitor
+git clone https://github.com/ragam20/agent-dashboard.git
+cd agent-dashboard
 pnpm install --frozen-lockfile
 pnpm build
 pnpm agent-dashboard --version
 ```
 
-Agent Monitor creates its SQLite database on first launch. You can use the defaults without creating an `.env` file.
+Agent Dashboard creates its SQLite database on first launch. You can use the defaults without creating an `.env` file.
 
 ### Make the CLI available from any directory (optional)
 
@@ -128,7 +128,7 @@ To skip the initial import, turn off all sources and select **Save and continue*
 
 ### Check provider profiles and quotas
 
-Install the CLI for each provider you use and sign in as the same Linux user who runs Agent Monitor. Each CLI must be on the dashboard's `PATH`.
+Install the CLI for each provider you use and sign in as the same Linux user who runs Agent Dashboard. Each CLI must be on the dashboard's `PATH`.
 
 | Provider                   | Login command       |
 | -------------------------- | ------------------- |
@@ -163,7 +163,7 @@ Vite reads the API address from `apps/server/node_modules/.cache/agent-dashboard
 
 ### Keep your data (default)
 
-Stop Agent Monitor with **Ctrl+C**. If you created the optional CLI link, run this from the root of the same repository. It removes the link only if it points to this checkout's CLI script.
+Stop Agent Dashboard with **Ctrl+C**. If you created the optional CLI link, run this from the root of the same repository. It removes the link only if it points to this checkout's CLI script.
 
 ```sh
 cli="$HOME/.local/bin/agent-dashboard"
@@ -174,7 +174,7 @@ else
 fi
 ```
 
-If you no longer need the source code, save any local changes and delete the cloned `agent-monitor` folder using your file manager. Your dashboard history, settings, and backups remain available for a future installation.
+If you no longer need the source code, save any local changes and delete the cloned `agent-dashboard` folder using your file manager. Your dashboard history, settings, and backups remain available for a future installation.
 
 ### Permanently remove dashboard data (optional)
 
@@ -188,6 +188,6 @@ If you no longer need the source code, save any local changes and delete the clo
 
 If you set `XDG_DATA_HOME`, it replaces `~/.local/share`. If you set `AGENT_DASHBOARD_DATA_DIR`, that absolute path is the entire data directory and takes precedence over both defaults.
 
-With the dashboard stopped, open the relevant directory in your file manager. Confirm it contains `dashboard.sqlite` and the `backups/` folder. Delete the directory only if it belongs exclusively to Agent Monitor. In a shared custom directory, remove only `dashboard.sqlite`, `dashboard.sqlite-wal` and `dashboard.sqlite-shm` if present, and the Agent Monitor backups you intend to discard.
+With the dashboard stopped, open the relevant directory in your file manager. Confirm it contains `dashboard.sqlite` and the `backups/` folder. Delete the directory only if it belongs exclusively to Agent Dashboard. In a shared custom directory, remove only `dashboard.sqlite`, `dashboard.sqlite-wal` and `dashboard.sqlite-shm` if present, and the Agent Dashboard backups you intend to discard.
 
 To start over while keeping the app and existing backups, use **Settings → Danger zone → Factory reset**. This clears imported data and settings and returns you to setup. Your original agent session files and provider sign-ins remain separate from the dashboard database.

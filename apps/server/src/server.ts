@@ -41,7 +41,7 @@ async function startServer(signal: AbortSignal) {
     const origin = `http://${host}:${port}`;
     using _devApi = env.NODE_ENV === "development" ? publishDevApi(origin) : undefined;
     sync.start();
-    console.log(`✓ Agent Monitor running at ${origin}${env.VITE_BASE_PATH}`);
+    console.log(`✓ Agent Dashboard running at ${origin}${env.VITE_BASE_PATH}`);
 
     await new Promise<void>((resolve, reject) => {
       if (signal.aborted) return resolve();

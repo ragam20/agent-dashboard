@@ -1,8 +1,7 @@
 import axios from "axios";
 import type { ApiResponse } from "@/types/response";
 
-export const localRequestRequired =
-  "Reopen Agent Monitor at its local dashboard address and try again.";
+export const localRequestRequired = "Reopen Agent Dashboard at its local URL and try again.";
 
 export function isLocalRequestRequired(error: unknown) {
   if (!axios.isAxiosError<ApiResponse<never>>(error) || error.response?.status !== 403)

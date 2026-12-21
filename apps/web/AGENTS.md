@@ -1,7 +1,7 @@
 # AGENT.md
 
 ## Project Overview
-Agent Monitor is a personal, local-first web application for monitoring AI coding agents such as Codex and Claude Code.
+Agent Dashboard is a personal, local-first web application for monitoring AI coding agents such as Codex and Claude Code.
 
 
 

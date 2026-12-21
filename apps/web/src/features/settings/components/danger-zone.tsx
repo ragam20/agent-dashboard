@@ -87,7 +87,7 @@ function ResetAction({ scope, disabled }: { scope: ResetRequest["scope"]; disabl
           className="gap-3 sm:max-w-md sm:gap-4"
         >
           <DialogTitle>
-            {factory ? "Factory reset Agent Monitor?" : "Disconnect all providers?"}
+            {factory ? "Factory reset Agent Dashboard?" : "Disconnect all providers?"}
           </DialogTitle>
           <DialogDescription>
             {factory

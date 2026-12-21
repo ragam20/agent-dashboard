@@ -74,7 +74,7 @@ function localViteHost(): Plugin {
         timestamp: new Date().toISOString(),
         errorInfo: {
           code: "LOCAL_REQUEST_REQUIRED",
-          message: "Reopen Agent Monitor at its local dashboard address and try again.",
+          message: "Reopen Agent Dashboard at its local URL and try again.",
           details: [],
         },
       }),

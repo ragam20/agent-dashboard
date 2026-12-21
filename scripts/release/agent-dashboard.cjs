@@ -39,7 +39,7 @@ module.exports = async function run(args = process.argv.slice(2)) {
     return;
   }
   if (process.versions.node.split(".")[0] !== "26") {
-    console.error("Agent Monitor requires Node.js 26.x");
+    console.error("Agent Dashboard requires Node.js 26.x");
     process.exitCode = 1;
     return;
   }
@@ -47,13 +47,13 @@ module.exports = async function run(args = process.argv.slice(2)) {
     try {
       await (await load("cli/providers")).showProviders();
     } catch {
-      console.error("Could not check providers. Check the Agent Monitor installation.");
+      console.error("Could not check providers. Check the Agent Dashboard installation.");
       process.exitCode = 1;
     }
     return;
   }
   if (!agentDashboard && !existsSync(resolve(root, "apps/web/dist/index.html"))) {
-    console.error("Run pnpm build in the Agent Monitor repository before starting the dashboard.");
+    console.error("Run pnpm build in the Agent Dashboard repository before starting the app.");
     process.exitCode = 1;
     return;
   }
@@ -76,7 +76,7 @@ module.exports = async function run(args = process.argv.slice(2)) {
   try {
     await (await load("server")).runServer(shutdown.signal);
   } catch {
-    console.error("Could not load Agent Monitor. Check the installation and SQLite binding.");
+    console.error("Could not load Agent Dashboard. Check the installation and SQLite binding.");
     process.exitCode = 1;
   } finally {
     process.off("SIGINT", stop);

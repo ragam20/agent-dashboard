@@ -24,7 +24,7 @@ function fields(error: unknown): Errors {
   if (isAxiosError<ApiResponse<unknown>>(error)) {
     const response = error.response;
     if (!response || response.status === 502)
-      return { form: "Could not reach Agent Monitor. Check that the local server is running." };
+      return { form: "Could not reach Agent Dashboard. Check that the local server is running." };
     if (response.status === 409)
       return {
         effectiveFrom: "A pricing version already starts at this time. Choose another time.",

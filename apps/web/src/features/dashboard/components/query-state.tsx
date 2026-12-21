@@ -89,7 +89,7 @@ export function QueryState({
         {isLocalRequestRequired(query.error)
           ? localRequestRequired
           : status === undefined || status === 502
-            ? "Couldn’t reach Agent Monitor. Check that the local server is running."
+            ? "Couldn’t reach Agent Dashboard. Check that the local server is running."
             : query.data
               ? "Refresh failed. Showing the last available data."
               : "Couldn’t load dashboard data."}

@@ -25,7 +25,7 @@ async function main() {
     try {
       fs.rmSync(directory, { recursive: true, force: true });
     } catch {
-      console.error("Could not clean up the Agent Monitor runtime cache.");
+      console.error("Could not clean up the Agent Dashboard runtime cache.");
     }
   };
   process.once("exit", cleanup);
@@ -57,7 +57,7 @@ async function main() {
 
 main().catch(() => {
   console.error(
-    "Could not start Agent Monitor. Check free space and permissions in the runtime cache.",
+    "Could not start Agent Dashboard. Check free space and permissions in the runtime cache.",
   );
   process.exitCode = 1;
 });

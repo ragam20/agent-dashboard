@@ -92,7 +92,7 @@ export function errorMiddleware(
   }
 
   let status = 500;
-  let message = "Agent Monitor could not complete the request.";
+  let message = "Agent Dashboard could not complete the request.";
   let details: ValidationError[] = [];
 
   if (err instanceof HttpException) {

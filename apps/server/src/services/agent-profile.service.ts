@@ -119,7 +119,9 @@ async function codexProfile(signal: AbortSignal): Promise<AgentProfile> {
     send({
       id: 0,
       method: "initialize",
-      params: { clientInfo: { name: "agent_monitor", title: "Agent Monitor", version: "0.1.0" } },
+      params: {
+        clientInfo: { name: "agent_dashboard", title: "Agent Dashboard", version: "0.1.0" },
+      },
     });
     for await (const line of lines) {
       const reply = codexReply.safeParse(JSON.parse(line));
@@ -292,7 +294,7 @@ async function grokProfile(signal: AbortSignal): Promise<AgentProfile> {
     request(1, "initialize", {
       protocolVersion: 1,
       clientCapabilities: {},
-      clientInfo: { name: "agent-monitor", version: "0.1.0" },
+      clientInfo: { name: "agent-dashboard", version: "0.1.0" },
     });
     for await (const line of lines) {
       const reply = z

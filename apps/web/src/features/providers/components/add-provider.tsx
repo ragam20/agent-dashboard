@@ -119,7 +119,7 @@ export function AddProvider({ providers }: { providers: Provider[] }) {
                       first.{" "}
                     </>
                   )}
-                  Run this command in a terminal on the machine running Agent Monitor. Finish
+                  Run this command in a terminal on the machine running Agent Dashboard. Finish
                   signing in, then check again.
                 </>
               )}

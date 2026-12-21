@@ -15,6 +15,6 @@ for (const app of ["web", "server"]) {
   execFileSync("pnpm", ["--dir", `apps/${app}`, "run", "build"], {
     cwd,
     stdio: "inherit",
-    env: { ...process.env, VITE_BASE_PATH: base, VITE_APP_NAME: "Agent Monitor" },
+    env: { ...process.env, VITE_BASE_PATH: base, VITE_APP_NAME: "Agent Dashboard" },
   });
 }

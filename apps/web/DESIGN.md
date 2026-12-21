@@ -1,5 +1,5 @@
 ---
-name: Agent Monitor
+name: Agent Dashboard
 colors:
   primary: "#106753"
   primary-hover: "#0A5141"
@@ -60,7 +60,7 @@ rounded:
 
 ## Overview
 
-Agent Monitor is a personal, local-first web application for monitoring AI coding agents including Codex, Claude Code, Grok and Gemini via Antigravity CLI.
+Agent Dashboard is a personal, local-first web application for monitoring AI coding agents including Codex, Claude Code, Grok and Gemini via Antigravity CLI.
 
 The Paper theme takes its cues from a printed weekly report. Warm ivory surfaces, serif headings, and fine horizontal rules give the page structure. Forest green highlights the main action and the lead metric. Terracotta, graphite and blue distinguish Claude Code, Grok and Gemini in charts.
 
