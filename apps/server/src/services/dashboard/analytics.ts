@@ -148,7 +148,7 @@ export function historical(data: Filtered, turns: History["turns"], book: PriceB
   };
   // Keep exact fractions for relative changes, even when the displayed baseline rounds to zero.
   const values = {
-    tokens: metric(tokens.total, tokens.partial),
+    tokens: metric(total.hasKnownUsage ? tokens.total : null, tokens.partial),
     sessions: metric(metrics.sessions),
     turns: metric(turnCount),
     toolCalls: metric(toolCalls),
@@ -193,8 +193,13 @@ export function compare(current: Values, previous: Values) {
   );
 }
 
-export function trends(usage: Filtered["usage"], starts: number[], book: PriceBook) {
-  const buckets = starts.map((at) => ({ at, tokens: new Tokens(), cost: new Cost() }));
+export function trends({ usage, rows }: Filtered, starts: number[], book: PriceBook) {
+  const totals = () => ({ tokens: new Tokens(), cost: new Cost() });
+  const buckets = starts.map((at) => ({
+    at,
+    ...totals(),
+    agents: new Map<string, ReturnType<typeof totals>>(),
+  }));
   let timed = false;
   for (const row of usage) {
     if (row.at === null) continue;
@@ -206,24 +211,48 @@ export function trends(usage: Filtered["usage"], starts: number[], book: PriceBo
       if (starts[mid] <= row.at) low = mid;
       else high = mid;
     }
-    buckets[low].tokens.add(row);
-    buckets[low].cost.add(row, book);
+    const bucket = buckets[low];
+    const id = rows.get(row.sessionId)!.session.agentId;
+    const agent = bucket.agents.get(id) ?? totals();
+    bucket.agents.set(id, agent);
+    bucket.tokens.add(row);
+    bucket.cost.add(row, book);
+    agent.tokens.add(row);
+    agent.cost.add(row, book);
   }
   return {
     token: timed
-      ? buckets.map(({ at, tokens }) => ({
+      ? buckets.map(({ at, tokens, agents }) => ({
           at,
           tokens: String(tokens.total),
           partial: tokens.partial,
+          byAgent: Object.fromEntries(
+            [...agents].map(([id, { tokens }]) => [
+              id,
+              {
+                value: tokens.hasKnownUsage ? String(tokens.total) : null,
+                partial: tokens.partial,
+              },
+            ]),
+          ),
         }))
       : [],
     cost: timed
-      ? buckets.map(({ at, cost }) => {
+      ? buckets.map(({ at, cost, agents }) => {
           const summary = cost.summary();
           return {
             at,
             estimatedCost: cost.hasUsage ? summary.estimatedCost : "0",
             partial: summary.costPartial,
+            byAgent: Object.fromEntries(
+              [...agents].map(([id, { cost, tokens }]) => {
+                const { estimatedCost, costPartial } = cost.summary();
+                return [
+                  id,
+                  { value: tokens.hasKnownUsage ? estimatedCost : null, partial: costPartial },
+                ];
+              }),
+            ),
           };
         })
       : [],

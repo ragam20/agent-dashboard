@@ -26,5 +26,14 @@ export function averageTokens(value: string | null) {
   const [whole, fraction] = value.split(".");
   return tokenCount(whole) + (fraction ? "." + fraction : "");
 }
+const activityFormat = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+export const timeZone = activityFormat.resolvedOptions().timeZone;
 export const activityTime = (at: number | null) =>
-  at === null ? "Unknown" : new Date(at).toLocaleString();
+  at === null ? "Unknown" : activityFormat.format(at);

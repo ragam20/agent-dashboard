@@ -50,7 +50,12 @@ export function useDashboardState(context: WorkspaceState) {
       const queries = client.getQueryCache().findAll({
         type: "active",
         predicate: ({ queryKey: [root] }) =>
-          root === "dashboard" || root === "sessions" || root === "models" || root === syncKey[0],
+          pathname === paths.providers
+            ? root === "providers"
+            : root === "dashboard" ||
+              root === "sessions" ||
+              root === "models" ||
+              root === syncKey[0],
       });
       const results = await Promise.allSettled(
         queries.map(({ queryKey }) =>
@@ -60,7 +65,7 @@ export function useDashboardState(context: WorkspaceState) {
           ),
         ),
       );
-      failed = results.some(({ status }) => status === "rejected");
+      failed = pathname !== paths.providers && results.some(({ status }) => status === "rejected");
     } finally {
       setRefreshState({
         pending: false,

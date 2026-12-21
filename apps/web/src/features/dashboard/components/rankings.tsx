@@ -1,4 +1,5 @@
 import { Bars, Panel } from "@/components/dashboard";
+import { agentName } from "@/types/agent";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { paths } from "@/config/paths";
 import type { OverviewData } from "@/types/overview";
@@ -13,9 +14,7 @@ export function Rankings({
         <Bars
           items={topModels.map((row) => ({
             ...row,
-            name: row.agentId
-              ? row.name + " · " + (row.agentId === "codex" ? "Codex" : "Claude Code")
-              : row.name,
+            name: row.agentId ? row.name + " · " + agentName(row.agentId) : row.name,
             value: row.tokens,
             to: link(paths.sessions, { model: row.id }),
           }))}

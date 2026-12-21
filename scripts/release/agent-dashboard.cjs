@@ -1,19 +1,39 @@
 #!/usr/bin/env node
 /**
- * CLI entry point for the npm package and the Linux executable.
- * Handle `--help` and `--version` before checking Node.js and the compiled base path.
- * With no arguments, start the production server and request shutdown on SIGINT or SIGTERM.
+ * CLI entry point for the checkout, npm package and Linux executable.
+ * The providers command runs without starting the server or opening SQLite.
+ * Start the production server on the default or requested port and stop on SIGINT or SIGTERM.
  */
 
-const { resolve } = require("node:path");
+const { existsSync } = require("node:fs");
+const { findPackageJSON } = require("node:module");
+const { dirname, resolve } = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { version, agentDashboard } = require("../package.json");
+const manifest = findPackageJSON(pathToFileURL(__filename).href);
+const root = dirname(manifest);
+const { version, agentDashboard } = require(manifest);
+
+function load(name) {
+  const file = agentDashboard ? `dist/src/${name}.js` : `apps/server/src/${name}.ts`;
+  return import(pathToFileURL(resolve(root, file)).href);
+}
 
 module.exports = async function run(args = process.argv.slice(2)) {
-  const help = "Usage: agent-dashboard [--help | --version]";
+  const help = [
+    "Usage: agent-dashboard [--port <port> | providers | --help | --version]",
+    "",
+    "  agent-dashboard              Start on the first available port from 3000",
+    "  agent-dashboard --port 8080  Use a fixed port (1-65535), overriding PORT",
+    "  agent-dashboard providers    Show active accounts, remaining usage and reset times",
+    "",
+    "Ports set with --port or PORT must be available.",
+  ].join("\n");
   if (args.length === 1 && args[0] === "--version") return console.log(version);
   if (args.length === 1 && args[0] === "--help") return console.log(help);
-  if (args.length) {
+  const providers = args.length === 1 && args[0] === "providers";
+  if (args.length === 2 && args[0] === "--port") {
+    process.env.PORT = args[1];
+  } else if (args.length && !providers) {
     console.error(help);
     process.exitCode = 1;
     return;
@@ -23,21 +43,38 @@ module.exports = async function run(args = process.argv.slice(2)) {
     process.exitCode = 1;
     return;
   }
+  if (providers) {
+    try {
+      await (await load("cli/providers")).showProviders();
+    } catch {
+      console.error("Could not check providers. Check the Agent Monitor installation.");
+      process.exitCode = 1;
+    }
+    return;
+  }
+  if (!agentDashboard && !existsSync(resolve(root, "apps/web/dist/index.html"))) {
+    console.error("Run pnpm build in the Agent Monitor repository before starting the dashboard.");
+    process.exitCode = 1;
+    return;
+  }
   const base = process.env.VITE_BASE_PATH;
-  if (base !== undefined && base.replace(/\/?$/, "/") !== agentDashboard.basePath) {
+  if (
+    agentDashboard &&
+    base !== undefined &&
+    base.replace(/\/?$/, "/") !== agentDashboard.basePath
+  ) {
     console.error("VITE_BASE_PATH must match the path compiled into this distribution.");
     process.exitCode = 1;
     return;
   }
   process.env.NODE_ENV = "production";
-  process.env.VITE_BASE_PATH = agentDashboard.basePath;
+  if (agentDashboard) process.env.VITE_BASE_PATH = agentDashboard.basePath;
   const shutdown = new AbortController();
   const stop = () => shutdown.abort();
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
   try {
-    const entry = pathToFileURL(resolve(__dirname, "../dist/src/server.js"));
-    await (await import(entry.href)).runServer(shutdown.signal);
+    await (await load("server")).runServer(shutdown.signal);
   } catch {
     console.error("Could not load Agent Monitor. Check the installation and SQLite binding.");
     process.exitCode = 1;

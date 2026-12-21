@@ -1,5 +1,17 @@
 import { and, eq } from "drizzle-orm";
-import { agentSources, appSettings, type DashboardDatabase } from "../db/index.ts";
+import {
+  agents,
+  agentSources,
+  appSettings,
+  excludedSessions,
+  modelPricings,
+  models,
+  projects,
+  sessions,
+  usageConflicts,
+  type DashboardDatabase,
+} from "../db/index.ts";
+import type { ResetScope } from "../types/onboarding.dto.ts";
 
 type SourceWrite = Pick<
   typeof agentSources.$inferInsert,
@@ -13,16 +25,45 @@ export class OnboardingRepository {
     this.db = db;
   }
 
-  isComplete(): boolean {
-    const settings = this.db.select().from(appSettings).where(eq(appSettings.id, 1n)).get();
-    return settings?.onboardingCompletedAt != null;
+  settings() {
+    return this.db.select().from(appSettings).where(eq(appSettings.id, 1n)).get()!;
   }
 
-  historyImportPending() {
-    return (
-      this.db.select().from(appSettings).where(eq(appSettings.id, 1n)).get()
-        ?.historyImportPending ?? false
+  reset(scope: ResetScope) {
+    this.db.transaction(
+      (tx) => {
+        const now = Date.now();
+        tx.update(agents).set({ profileDisabledAt: now }).run();
+        if (scope === "providers") return;
+
+        // Sessions cascade to turns, activity and usage. Sources cascade to checkpoints.
+        tx.delete(sessions).run();
+        tx.delete(agentSources).run();
+        tx.delete(excludedSessions).run();
+        tx.delete(usageConflicts).run();
+        tx.delete(modelPricings).run();
+        tx.delete(models).run();
+        tx.delete(projects).run();
+        tx.update(appSettings)
+          .set({
+            onboardingCompletedAt: null,
+            historyImportPending: false,
+            autoEnableSources: false,
+            updatedAt: now,
+          })
+          .run();
+      },
+      { behavior: "immediate" },
     );
+  }
+
+  hasHistory(agentId: string) {
+    return !!this.db
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(eq(sessions.agentId, agentId))
+      .limit(1)
+      .get();
   }
 
   findSources() {
@@ -31,7 +72,7 @@ export class OnboardingRepository {
 
   saveSources(sources: SourceWrite[], completing: boolean): boolean {
     return this.db.transaction((tx) => {
-      if (this.isComplete() === completing) return false;
+      if ((this.settings().onboardingCompletedAt !== null) === completing) return false;
 
       const now = Date.now();
       for (const source of sources) {

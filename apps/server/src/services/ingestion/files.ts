@@ -1,6 +1,6 @@
 import { constants, type BigIntStats } from "node:fs";
 import { open, opendir, realpath, stat, type FileHandle } from "node:fs/promises";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { basename, isAbsolute, join, relative, sep } from "node:path";
 import type { AgentSource } from "../../db/index.ts";
 import type { Diagnostic } from "../../types/ingestion.ts";
 
@@ -32,7 +32,18 @@ export async function verifySourceRoot({ directory, directoryKey }: SourceLocati
   if (actual !== directoryKey) throw new SourceAccessError("OUTSIDE_SOURCE");
 }
 
-export async function* discover(root: string, report: (code: Diagnostic) => void) {
+export function historyFile(agentId: string, path: string) {
+  if (agentId === "grok") return basename(path) === "updates.jsonl";
+  if (agentId === "gemini")
+    return path.endsWith(".db") && basename(path) !== "conversation_summaries.db";
+  return path.endsWith(".jsonl");
+}
+
+export function watchedFile(agentId: string, path: string) {
+  return historyFile(agentId, agentId === "gemini" ? path.replace(/-wal$/, "") : path);
+}
+
+export async function* discover(root: string, agentId: string, report: (code: Diagnostic) => void) {
   const pending = [root];
   const seen = new Set<string>();
   while (pending.length) {
@@ -44,7 +55,7 @@ export async function* discover(root: string, report: (code: Diagnostic) => void
       }
       const entries = await opendir(directory);
       for await (const entry of entries) {
-        if (!entry.isSymbolicLink() && !entry.isDirectory() && !entry.name.endsWith(".jsonl"))
+        if (!entry.isSymbolicLink() && !entry.isDirectory() && !historyFile(agentId, entry.name))
           continue;
         try {
           const path = await realpath(join(directory, entry.name));
@@ -56,7 +67,7 @@ export async function* discover(root: string, report: (code: Diagnostic) => void
           seen.add(path);
           const info = await stat(path);
           if (info.isDirectory() && path !== root) pending.push(path);
-          if (info.isFile() && path.endsWith(".jsonl")) yield path;
+          if (info.isFile() && historyFile(agentId, path)) yield path;
         } catch {
           report("FILE_UNAVAILABLE");
         }

@@ -1,6 +1,13 @@
 import { Badge } from "@/components/ui/badge";
 import type { ReactNode } from "react";
-import { ChartNoAxesColumn, ChevronRight, SquareTerminal, type LucideIcon } from "lucide-react";
+import {
+  ChartNoAxesColumn,
+  ChevronRight,
+  Orbit,
+  Sparkle,
+  SquareTerminal,
+  type LucideIcon,
+} from "lucide-react";
 import { Link } from "react-router";
 import {
   Table,
@@ -10,18 +17,21 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { agentName } from "@/types/agent";
 import claude from "@/assets/claude-mark.svg";
 import { compact, tokenCount } from "@/lib/formatters";
 import type { Status } from "@/types/dashboard";
 
 export function Panel({
   title,
+  titleClassName,
   description,
   action,
   children,
   table = false,
 }: {
   title: string;
+  titleClassName?: string;
   description?: string;
   action?: ReactNode;
   children: ReactNode;
@@ -31,7 +41,7 @@ export function Panel({
     <section className={table ? "panel panel--table" : "panel"}>
       <div className="panel-head">
         <div>
-          <h2>{title}</h2>
+          <h2 className={titleClassName}>{title}</h2>
           {description && <p className="muted">{description}</p>}
         </div>
         {action}
@@ -95,11 +105,15 @@ export function AgentBadge({ id }: { id: string }) {
       <span className="agent-mark">
         {id === "claude-code" ? (
           <img src={claude} alt="" width={14} />
+        ) : id === "grok" ? (
+          <Orbit size={15} />
+        ) : id === "gemini" ? (
+          <Sparkle fill="currentColor" size={15} />
         ) : (
           <SquareTerminal size={14} />
         )}
       </span>
-      {id === "claude-code" ? "Claude Code" : id === "codex" ? "Codex" : id}
+      {agentName(id)}
     </Badge>
   );
 }
@@ -110,9 +124,9 @@ export function StatusBadge({ status }: { status: Status }) {
       className={
         "status-badge h-auto gap-1.5 rounded-md px-[7px] py-0.5 " +
         (status === "Running"
-          ? "bg-green-50 text-[var(--success)]"
+          ? "bg-[var(--info)]/10 text-[var(--info)]"
           : status === "Unknown"
-            ? "bg-yellow-50 text-[var(--warning)]"
+            ? "bg-[var(--warning)]/10 text-[var(--warning)]"
             : "text-[var(--on-surface)]")
       }
     >
@@ -168,7 +182,14 @@ export function DashboardTable({
 export function Bars({
   items,
 }: {
-  items: { id?: string; name: string; value: number | string; partial?: boolean; to?: string }[];
+  items: {
+    id?: string;
+    agentId?: string;
+    name: string;
+    value: number | string;
+    partial?: boolean;
+    to?: string;
+  }[];
 }) {
   if (!items.length) return <Empty />;
   const maximum = Math.max(...items.map((item) => Number(item.value)), 1);
@@ -192,7 +213,10 @@ export function Bars({
             </span>
           </div>
           <div className="bar-track">
-            <span style={{ width: (Number(item.value) * 100) / maximum + "%" }} />
+            <span
+              className={item.agentId}
+              style={{ width: (Number(item.value) * 100) / maximum + "%" }}
+            />
           </div>
         </li>
       ))}

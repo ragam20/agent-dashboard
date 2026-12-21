@@ -1,53 +1,11 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { AgentSelect } from "@/components/agent-select";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { reimportBody } from "@/types/session-management";
 import type { Reimport } from "../hooks/use-reimport-session";
 import { errorCode } from "@/features/sessions/hooks/history";
-export function AgentSelect({
-  value,
-  change,
-  all = false,
-  disabled,
-}: {
-  value: string;
-  change: (value: string) => void;
-  all?: boolean;
-  disabled?: boolean;
-}) {
-  const { configuration } = useDashboard();
-  const items = configuration.sources.map((s) => ({ label: s.name, value: s.agentId as string }));
-  if (all) items.unshift({ label: "All agents", value: "" });
-  return (
-    <Select
-      items={items}
-      value={value}
-      disabled={disabled}
-      onValueChange={(v) => {
-        if (v !== null) change(v);
-      }}
-    >
-      <SelectTrigger aria-label={all ? "Filter excluded sessions by agent" : "Agent to reimport"}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((i) => (
-          <SelectItem key={i.value} value={i.value}>
-            {i.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
 export function ReimportSessionForm({
   mutation,
   disabled,
@@ -81,7 +39,13 @@ export function ReimportSessionForm({
       <div className="flex flex-wrap items-start gap-4">
         <div className="grid gap-2">
           Agent
-          <AgentSelect disabled={mutation.isPending} value={agentId} change={setAgent} />
+          <AgentSelect
+            label="Agent to reimport"
+            sources={configuration.sources}
+            disabled={mutation.isPending}
+            value={agentId}
+            change={setAgent}
+          />
         </div>
         <label className="grid flex-1 min-w-44 gap-2">
           External session ID

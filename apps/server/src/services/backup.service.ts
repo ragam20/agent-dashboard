@@ -10,6 +10,10 @@ export class BackupService {
     this.db = db;
   }
 
+  get running() {
+    return this.active !== undefined;
+  }
+
   async create() {
     if (this.active) {
       throw new HttpException(409, "A backup is already running", "BACKUP_IN_PROGRESS");

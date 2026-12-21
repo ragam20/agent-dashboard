@@ -18,6 +18,7 @@ const SessionDetail = lazy(() => import("./pages/dashboard/sessions/detail"));
 const Analytics = lazy(() => import("./pages/dashboard/analytics"));
 const Projects = lazy(() => import("./pages/dashboard/projects"));
 const Models = lazy(() => import("./pages/dashboard/models"));
+const Providers = lazy(() => import("./pages/dashboard/providers"));
 const Settings = lazy(() => import("./pages/dashboard/settings"));
 
 const client = new QueryClient({
@@ -42,6 +43,7 @@ function Dashboard(props: WorkspaceState) {
             <Route path={paths.analytics} element={<Analytics />} />
             <Route path={paths.projects} element={<Projects />} />
             <Route path={paths.models} element={<Models />} />
+            <Route path={paths.providers} element={<Providers />} />
             <Route path={paths.settings} element={<Settings />} />
             <Route path="*" element={<NotFound />} />
           </Route>

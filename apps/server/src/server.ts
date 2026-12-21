@@ -1,12 +1,27 @@
 import { DatabaseUpgradeError } from "./db/migrate.ts";
 import { SyncService } from "./services/sync.service.ts";
 import { once } from "node:events";
-import { createServer } from "node:http";
+import { createServer, type Server } from "node:http";
 import { createApp } from "./app.ts";
+import { publishDevApi } from "./config/dev-api.ts";
 import { env } from "./config/env.ts";
 import { closeDatabase, initializeDatabase } from "./db/index.ts";
 import { acquireInstanceLock, InstanceLockError } from "./db/instance-lock.ts";
 import { BackupService } from "./services/backup.service.ts";
+
+async function listen(server: Server, signal: AbortSignal) {
+  for (let port = env.PORT ?? 3000; !signal.aborted; port++) {
+    try {
+      server.listen(port, env.HOST);
+      await once(server, "listening");
+      return port;
+    } catch (err) {
+      if (!(err instanceof Error && "code" in err && err.code === "EADDRINUSE")) throw err;
+      if (env.PORT !== undefined || port === 65535) throw err;
+      console.log(`Port ${port} is already in use, trying ${port + 1}...`);
+    }
+  }
+}
 
 async function startServer(signal: AbortSignal) {
   await using lock = await acquireInstanceLock();
@@ -15,14 +30,18 @@ async function startServer(signal: AbortSignal) {
     if (signal.aborted) return;
     await using sync = new SyncService(db);
     await using backup = new BackupService(db);
-    const app = createApp(db, sync, backup);
-    await using server = createServer(app);
-    server.listen(env.PORT, env.HOST);
-    await once(server, "listening");
+    const http = createServer(createApp(db, sync, backup));
+    const port = await listen(http, signal);
+    if (port === undefined) return;
+    // Closing an unbound server would mask the original listen error.
+    await using server = http;
+    if (signal.aborted) return;
 
-    sync.start();
     const host = env.HOST === "::1" ? "[::1]" : env.HOST;
-    console.log(`Agent dashboard listening on http://${host}:${env.PORT}${env.VITE_BASE_PATH}`);
+    const origin = `http://${host}:${port}`;
+    using _devApi = env.NODE_ENV === "development" ? publishDevApi(origin) : undefined;
+    sync.start();
+    console.log(`✓ Agent Monitor running at ${origin}${env.VITE_BASE_PATH}`);
 
     await new Promise<void>((resolve, reject) => {
       if (signal.aborted) return resolve();
@@ -46,7 +65,11 @@ export async function runServer(signal?: AbortSignal) {
     if (err instanceof InstanceLockError || err instanceof DatabaseUpgradeError) {
       console.error(err.message);
     } else if (err instanceof Error && "code" in err && err.code === "EADDRINUSE") {
-      console.error("Dashboard HTTP port is already in use");
+      console.error(
+        env.PORT === undefined
+          ? "No available dashboard port between 3000 and 65535."
+          : `Port ${env.PORT} is already in use. Choose another port or omit --port and PORT.`,
+      );
     } else {
       console.error("Dashboard server failed");
     }

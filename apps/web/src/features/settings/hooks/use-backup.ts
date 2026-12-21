@@ -1,7 +1,7 @@
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createBackup } from "../api/create-backup";
 
-const backupKey = ["create-backup"] as const;
+export const backupKey = ["create-backup"] as const;
 
 export function useBackup() {
   const client = useQueryClient();

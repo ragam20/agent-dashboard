@@ -58,6 +58,8 @@ export const comparison = z
     }),
   })
   .nullable();
+export const agentValues = (value: z.ZodType<string | null>) =>
+  z.partialRecord(identity.shape.agentId, z.object({ value, partial: z.boolean() }));
 export const overview = z.object({
   asOf: countSchema,
   coverage,
@@ -73,7 +75,14 @@ export const overview = z.object({
     cacheHitRatio: z.number().nullable(),
     runningSessions: countSchema,
   }),
-  trend: z.array(z.object({ at: z.int(), tokens: decimal, partial: z.boolean() })),
+  trend: z.array(
+    z.object({
+      at: z.int(),
+      tokens: decimal,
+      partial: z.boolean(),
+      byAgent: agentValues(decimal.nullable()),
+    }),
+  ),
   running: z.array(identity),
   topModels: z.array(rank.extend({ agentId: z.string().optional() })),
   topProjects: z.array(rank.extend({ directory: z.string().optional() })),

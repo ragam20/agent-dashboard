@@ -1,5 +1,4 @@
 import { Link } from "react-router";
-import { Filters } from "@/components/filters";
 import { Export } from "@/components/export";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { useAnalytics } from "@/features/analytics/hooks/use-analytics";
@@ -29,7 +28,6 @@ export default function Analytics() {
         </nav>
         <Export initial={datasets[group]} scope="analytics" />
       </div>
-      <Filters />
       <QueryState query={query} mode="analytics" group={group} />
       {query.data && (
         <>

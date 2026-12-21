@@ -1,3 +1,4 @@
+import { RefreshButton } from "@/components/layout/shell";
 import { DeleteSessionDialog } from "@/features/sessions/components/delete-session-dialog";
 import { Link, useNavigate, useLocation, useParams } from "react-router";
 import { ArrowLeft } from "lucide-react";
@@ -37,11 +38,12 @@ export default function SessionDetail() {
       <QueryState query={query} mode="detail" />
       {session && (
         <>
-          <header className="grid gap-2">
+          <header className="detail-heading grid gap-2">
             <div className="flex flex-wrap items-center gap-3">
               <AgentBadge id={session.agentId} />
               <StatusBadge status={session.status} />
-              <div className="ml-auto">
+              <div className="ml-auto flex gap-2">
+                <RefreshButton />
                 <DeleteSessionDialog
                   session={session}
                   onDeleted={() =>
@@ -50,7 +52,8 @@ export default function SessionDetail() {
                 />
               </div>
             </div>
-            <h1 className="mono break-all">{session.externalId}</h1>
+            <h1>Session details</h1>
+            <p className="mono break-all">{session.externalId}</p>
             <p className="muted">All dates for this session</p>
           </header>
           <SessionSummary session={session} />
