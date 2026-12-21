@@ -6,9 +6,10 @@ type AgentId = (typeof agentIds)[number];
 
 export const resetSchema = z.discriminatedUnion("scope", [
   z.strictObject({ scope: z.literal("providers") }),
-  z.strictObject({ scope: z.literal("factory"), confirmation: z.literal("RESET") }),
+  z.strictObject({ scope: z.literal("factory"), confirmation: z.uuidv4() }),
 ]);
-export type ResetScope = z.infer<typeof resetSchema>["scope"];
+export type ResetRequest = z.infer<typeof resetSchema>;
+export type ResetScope = ResetRequest["scope"];
 
 const sourceFields = {
   agentId: z.enum(agentIds),

@@ -16,6 +16,8 @@ export async function resetDashboard(request: ResetRequest) {
     if (isLocalRequestRequired(error)) throw new Error(localRequestRequired);
     if (isAxiosError<ApiResponse<never>>(error)) {
       const body = error.response?.data;
+      if (body?.success === false && body.errorInfo.code === "RESET_CONFIRMATION_INVALID")
+        throw new Error("This code is no longer valid. Reopen Factory reset for a new code.");
       if (body?.success === false && body.errorInfo.code === "BACKUP_IN_PROGRESS")
         throw new Error("Wait for the backup to finish, then try again.");
     }

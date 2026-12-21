@@ -19,9 +19,13 @@ export class OnboardingController {
     res.json(successResponse(this.service.saveConfiguration(sources, true)));
   };
 
+  issueResetConfirmation: RequestHandler = (_, res) => {
+    res.json(successResponse(this.service.issueResetConfirmation()));
+  };
+
   reset: RequestHandler = async (req, res) => {
-    const { scope } = resetSchema.parse(req.body);
-    res.json(successResponse(await this.service.reset(scope)));
+    const request = resetSchema.parse(req.body);
+    res.json(successResponse(await this.service.reset(request)));
   };
 
   updateSources: RequestHandler = (req, res) => {

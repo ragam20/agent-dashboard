@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useIsMutating, useMutation } from "@tanstack/react-query";
 import { useHref } from "react-router";
-import { Unplug, Trash2 } from "lucide-react";
+import { Check, Copy, Trash2, Unplug } from "lucide-react";
 import { Panel } from "@/components/dashboard";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { paths } from "@/config/paths";
+import { requestResetConfirmation } from "../api/request-reset-confirmation";
 import { resetDashboard, type ResetRequest } from "../api/reset-dashboard";
 import { backupKey } from "../hooks/use-backup";
 import { BackupAction } from "./database-backup";
@@ -41,9 +42,12 @@ function ResetAction({ scope, disabled }: { scope: ResetRequest["scope"]; disabl
   const destination = useHref(factory ? paths.onboarding : paths.providers);
   const [open, setOpen] = useState(false);
   const [confirmation, setConfirmation] = useState("");
+  const [copied, setCopied] = useState<boolean>();
+  const code = useMutation({ mutationFn: requestResetConfirmation, gcTime: 0 });
   const cancel = useRef<HTMLButtonElement>(null);
   const reset = useMutation({
     mutationFn: resetDashboard,
+    onError: () => setConfirmation(""),
     // Start with a fresh query cache, including any previous ingestion results.
     onSuccess: () => window.location.replace(destination),
   });
@@ -64,7 +68,9 @@ function ResetAction({ scope, disabled }: { scope: ResetRequest["scope"]; disabl
           if (reset.isPending) return;
           if (next) {
             setConfirmation("");
+            setCopied(undefined);
             reset.reset();
+            if (factory) code.mutate();
           }
           setOpen(next);
         }}
@@ -75,31 +81,64 @@ function ResetAction({ scope, disabled }: { scope: ResetRequest["scope"]; disabl
           <Icon />
           {label}
         </DialogTrigger>
-        <DialogContent showCloseButton={false} initialFocus={cancel} className="sm:max-w-md">
+        <DialogContent
+          showCloseButton={false}
+          initialFocus={cancel}
+          className="gap-3 sm:max-w-md sm:gap-4"
+        >
           <DialogTitle>
             {factory ? "Factory reset Agent Monitor?" : "Disconnect all providers?"}
           </DialogTitle>
           <DialogDescription>
             {factory
-              ? "This permanently clears imported sessions, usage, exclusions, custom prices and settings from the dashboard database. You’ll choose sources again during setup."
+              ? "This permanently clears imported sessions, usage, exclusions, custom prices and settings. Setup restarts with all sources off."
               : "Codex and Claude Code profiles will stay disconnected until you use Add provider. Your history and sync settings stay in place."}
           </DialogDescription>
           <p>Original session files, CLI sign-ins and existing backups stay on this machine.</p>
           {factory && (
             <>
               <BackupAction disabled={reset.isPending} />
-              <label className="grid gap-2">
-                <span>
-                  Type <strong className="mono">RESET</strong> to confirm
-                </span>
+              <div className="grid gap-2">
+                <label htmlFor="factory-confirmation">Type or paste this code to confirm</label>
+                {code.isError ? (
+                  <p className="form-error" role="alert">
+                    Could not get a reset code. Reopen Factory reset to try again.
+                  </p>
+                ) : code.data ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <strong className="min-w-0 select-all wrap-anywhere font-mono text-base font-bold text-[var(--error)]">
+                      {code.data}
+                    </strong>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label={copied ? "Code copied" : "Copy confirmation code"}
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(code.data);
+                          setCopied(true);
+                        } catch {
+                          setCopied(false);
+                        }
+                      }}
+                    >
+                      {copied ? <Check /> : <Copy />}
+                    </Button>
+                  </div>
+                ) : (
+                  <p role="status">Getting a reset code…</p>
+                )}
+                {copied === false && <p role="status">Select and copy the code manually.</p>}
                 <Input
+                  id="factory-confirmation"
                   autoComplete="off"
+                  autoCapitalize="none"
                   spellCheck={false}
                   value={confirmation}
                   onChange={(event) => setConfirmation(event.target.value)}
-                  disabled={reset.isPending}
+                  disabled={!code.data || reset.isPending}
                 />
-              </label>
+              </div>
             </>
           )}
           {reset.isError && (
@@ -118,7 +157,7 @@ function ResetAction({ scope, disabled }: { scope: ResetRequest["scope"]; disabl
             </Button>
             <Button
               variant="destructive"
-              disabled={disabled || reset.isPending || (factory && confirmation !== "RESET")}
+              disabled={disabled || reset.isPending || (factory && confirmation !== code.data)}
               onClick={() =>
                 reset.mutate(factory ? { scope: "factory", confirmation } : { scope: "providers" })
               }
