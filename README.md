@@ -113,6 +113,7 @@ Choose the command that matches your installation.
 | Start the dashboard       | `pnpm agent-dashboard`             | `agent-dashboard`             |
 | Use a fixed port          | `pnpm agent-dashboard --port 8080` | `agent-dashboard --port 8080` |
 | Check profiles and quotas | `pnpm agent-dashboard providers`   | `agent-dashboard providers`   |
+| Update from source        | `pnpm agent-dashboard update`      | `agent-dashboard update`      |
 | Remove the CLI link       | `pnpm agent-dashboard uninstall`   | `agent-dashboard uninstall`   |
 
 Open the local URL printed in the terminal. The website and API share the first available port starting at `3000`. Keep the terminal open while using the dashboard. Press **Ctrl+C** to stop it.
@@ -159,6 +160,34 @@ pnpm --dir apps/web dev
 Open the URL printed by Vite. The API and Vite each use the first available port starting at `3000` and `5173`, respectively. Press **Ctrl+C** in each terminal to stop both processes.
 
 Vite reads the API address from `apps/server/node_modules/.cache/agent-dashboard.json` on each API request. If the API starts later or restarts on a different port, retry the request without restarting Vite. To pin the target, set `AGENT_DASHBOARD_API_TARGET` to a loopback HTTP origin such as `http://127.0.0.1:8080` when starting Vite.
+
+## How to update
+
+Stop Agent Dashboard with **Ctrl+C**. For development, stop both servers. With the CLI on your `PATH`, run this from any directory in an interactive terminal.
+
+```sh
+agent-dashboard update
+```
+
+Without the CLI link, run `pnpm agent-dashboard update` from the repository root. If you set `AGENT_DASHBOARD_DATA_DIR` or `XDG_DATA_HOME`, use the same settings so the updater can detect a running dashboard.
+
+Updates require a clean `main` branch. The updater compares Git commits with `origin/main`, even when the version number hasn't changed. It stops if you have local changes, untracked files, or commits that aren't on `origin/main`.
+
+Review the commit summary at `Continue? [y/N]`. Type `y` or `Y` and press **Enter** to install the displayed update. Press **Enter** on its own or **Ctrl+C** to cancel.
+
+The updater fast-forwards the checkout, installs dependencies, and rebuilds both apps. Start the dashboard again with your usual command. Your CLI link, history, settings, and backups stay in place.
+
+### Update an older installation
+
+If `agent-dashboard --help` doesn't list `update`, stop the dashboard and run these commands from a clean checkout on `main`. Stop if any command fails.
+
+```sh
+git pull --ff-only origin main
+pnpm install --frozen-lockfile
+pnpm build
+```
+
+If the source updated but installation or build failed, fix the reported problem and rerun the last two commands from the repository root before starting the dashboard.
 
 ## How to uninstall
 

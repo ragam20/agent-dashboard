@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * CLI entry point for the checkout, npm package and Linux executable.
- * The providers and uninstall commands run without starting the server or opening SQLite.
+ * Subcommands run without starting the server or opening SQLite.
  * Start the production server on the default or requested port and stop on SIGINT or SIGTERM.
  */
 
@@ -32,24 +32,26 @@ function hasCliLink(link) {
   return true;
 }
 
-async function uninstallCli() {
-  if (agentDashboard) throw new Error("Uninstall is only available for source installations.");
-  const link = join(homedir(), ".local/bin/agent-dashboard");
-  if (!hasCliLink(link)) return;
+async function confirm(command) {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    throw new Error("Run agent-dashboard uninstall in an interactive terminal.");
+    throw new Error(`Run agent-dashboard ${command} in an interactive terminal.`);
   }
-
-  console.log("Agent Dashboard Uninstall\n");
-  console.log(`This will remove the CLI link at\n  ${link}\n`);
-  console.log("Your source code, history, settings and backups will be preserved.\n");
   const prompt = createInterface({ input: process.stdin, output: process.stdout });
   const answer = await new Promise((done) => {
     prompt.once("close", () => done(""));
     prompt.question("Continue? [y/N] ", done);
   });
   prompt.close();
-  if (answer !== "y" && answer !== "Y") return console.log("Uninstall cancelled.");
+  return answer === "y" || answer === "Y";
+}
+
+async function uninstallCli() {
+  const link = join(homedir(), ".local/bin/agent-dashboard");
+  if (!hasCliLink(link)) return;
+  console.log("Agent Dashboard Uninstall\n");
+  console.log(`This will remove the CLI link at\n  ${link}\n`);
+  console.log("Your source code, history, settings and backups will be preserved.\n");
+  if (!(await confirm("uninstall"))) return console.log("Uninstall cancelled.");
 
   if (!hasCliLink(link)) return;
   unlinkSync(link);
@@ -57,24 +59,29 @@ async function uninstallCli() {
 }
 
 module.exports = async function run(args = process.argv.slice(2)) {
-  const commands = agentDashboard ? "providers" : "providers | uninstall";
+  const commands = agentDashboard ? "providers" : "providers | update | uninstall";
   const help = [
     `Usage: agent-dashboard [--port <port> | ${commands} | --help | --version]`,
     "",
     "  agent-dashboard              Start on the first available port from 3000",
     "  agent-dashboard --port 8080  Use a fixed port (1-65535), overriding PORT",
     "  agent-dashboard providers    Show active accounts, remaining usage and reset times",
-    ...(agentDashboard ? [] : ["  agent-dashboard uninstall    Remove the local CLI link"]),
+    ...(agentDashboard
+      ? []
+      : [
+          "  agent-dashboard update       Review and install updates from origin/main",
+          "  agent-dashboard uninstall    Remove the local CLI link",
+        ]),
     "",
     "Ports set with --port or PORT must be available.",
   ].join("\n");
   if (args.length === 1 && args[0] === "--version") return console.log(version);
   if (args.length === 1 && args[0] === "--help") return console.log(help);
   const providers = args.length === 1 && args[0] === "providers";
-  const uninstall = args.length === 1 && args[0] === "uninstall";
+  const maintenance = args.length === 1 && ["update", "uninstall"].includes(args[0]);
   if (args.length === 2 && args[0] === "--port") {
     process.env.PORT = args[1];
-  } else if (args.length && !providers && !uninstall) {
+  } else if (args.length && !providers && !maintenance) {
     console.error(help);
     process.exitCode = 1;
     return;
@@ -84,9 +91,15 @@ module.exports = async function run(args = process.argv.slice(2)) {
     process.exitCode = 1;
     return;
   }
-  if (uninstall) {
+  if (maintenance) {
     try {
-      await uninstallCli();
+      if (agentDashboard) {
+        throw new Error(`The ${args[0]} command is only available for source installations.`);
+      }
+      if (args[0] === "uninstall") return await uninstallCli();
+      process.env.NODE_ENV = "production";
+      const { updateFromSource } = await import("./update.mjs");
+      await updateFromSource(confirm);
     } catch (error) {
       console.error(error.message);
       process.exitCode = 1;
