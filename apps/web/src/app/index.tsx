@@ -1,10 +1,12 @@
 import { lazy, Suspense, useState, useRef, useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useIsFetching, useQuery } from "@tanstack/react-query";
+import { LoadingScreen } from "@/components/loading-screen";
 import { env } from "@/config/env";
 import { paths } from "@/config/paths";
 import { getOnboarding, onboardingKey } from "@/features/onboarding/api/get-onboarding";
 import { useIngestion } from "@/features/ingestion/hooks/use-ingestion";
+import { syncKey } from "@/features/ingestion/api/get-sync-status";
 
 import { DashboardContext, useDashboardState, type WorkspaceState } from "@/hooks/use-dashboard";
 import { Shell } from "@/components/layout/shell";
@@ -27,16 +29,22 @@ const client = new QueryClient({
     mutations: { networkMode: "always", retry: false },
   },
 });
-function Dashboard(props: WorkspaceState) {
+function Dashboard({ onReady, ...props }: WorkspaceState & { onReady?: () => void }) {
   const state = useDashboardState(props);
   const location = useLocation();
+  const shell = (
+    <>
+      <Shell />
+      {onReady && <InitialQueries onReady={onReady} />}
+    </>
+  );
   return (
     <DashboardContext.Provider value={state}>
-      <Suspense fallback={<main role="status">Loading dashboard…</main>}>
+      <Suspense fallback={onReady ? null : <LoadingScreen active />}>
         <Routes>
           <Route path="/" element={<Navigate replace to={paths.overview + location.search} />} />
           <Route path={paths.onboarding} element={<Navigate replace to={paths.overview} />} />
-          <Route element={<Shell />}>
+          <Route element={shell}>
             <Route path={paths.overview} element={<Overview />} />
             <Route path={paths.sessions} element={<Sessions />} />
             <Route path={paths.detail} element={<SessionDetail />} />
@@ -53,9 +61,24 @@ function Dashboard(props: WorkspaceState) {
   );
 }
 
+// Wait for the first route to subscribe to its queries before accepting an idle snapshot.
+function InitialQueries({ onReady }: { onReady: () => void }) {
+  const pending = useIsFetching({
+    type: "active",
+    predicate: (query) => query.state.status === "pending" && query.queryKey[0] !== syncKey[0],
+  });
+  useEffect(() => {
+    if (pending) return;
+    const frame = requestAnimationFrame(onReady);
+    return () => cancelAnimationFrame(frame);
+  }, [pending, onReady]);
+  return null;
+}
+
 function Workspace() {
   const location = useLocation();
   const ingestion = useIngestion();
+  const [starting, setStarting] = useState(true);
   const [completedOn, setCompletedOn] = useState<string>();
   const { data, isError, error, refetch, dataUpdatedAt } = useQuery({
     queryKey: onboardingKey,
@@ -74,15 +97,15 @@ function Workspace() {
     )
       ingestion.run();
   }, [data, ingestion]);
+  const setup =
+    data &&
+    location.pathname === paths.onboarding &&
+    (!data.completed || completedOn === location.key);
+  let page;
   if (!data) {
-    return isError ? (
-      <ErrorPage error={error} retry={() => void refetch()} />
-    ) : (
-      <main role="status">Loading agent sources…</main>
-    );
-  }
-  if (location.pathname === paths.onboarding && (!data.completed || completedOn === location.key)) {
-    return (
+    page = isError ? <ErrorPage error={error} retry={() => void refetch()} /> : null;
+  } else if (setup) {
+    page = (
       <Onboarding
         sources={data.sources}
         saved={data.completed}
@@ -93,9 +116,24 @@ function Workspace() {
         }}
       />
     );
+  } else if (!data.completed) {
+    page = <Navigate to={paths.onboarding} replace />;
+  } else {
+    page = (
+      <Dashboard
+        configuration={data}
+        ingestion={ingestion}
+        now={dataUpdatedAt}
+        onReady={starting ? () => setStarting(false) : undefined}
+      />
+    );
   }
-  if (!data.completed) return <Navigate to={paths.onboarding} replace />;
-  return <Dashboard configuration={data} ingestion={ingestion} now={dataUpdatedAt} />;
+  return (
+    <>
+      <LoadingScreen active={data ? starting && !setup : !isError} />
+      {page}
+    </>
+  );
 }
 
 export default function App() {

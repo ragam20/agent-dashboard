@@ -5,6 +5,7 @@ import { AgentBadge } from "@/components/dashboard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { useDashboard } from "@/hooks/use-dashboard";
 import type { Provider } from "../hooks/use-providers";
 
 function countdown(ms: number) {
@@ -15,7 +16,9 @@ function countdown(ms: number) {
 }
 
 export function ProviderProfile({ provider, now }: { provider: Provider; now: number }) {
+  const { refreshing } = useDashboard();
   const { id, name, profile, checking, checkedAt, refresh } = provider;
+  const checkingProfile = checking && !refreshing;
   const connected = profile?.status === "connected";
   return (
     <section
@@ -131,8 +134,8 @@ export function ProviderProfile({ provider, now }: { provider: Provider; now: nu
             disabled={checking}
             onClick={() => void refresh()}
           >
-            <RefreshCw className={checking ? "motion-safe:animate-spin" : undefined} />
-            {checking ? "Checking…" : "Refresh"}
+            <RefreshCw className={checkingProfile ? "motion-safe:animate-spin" : undefined} />
+            {checkingProfile ? "Checking…" : "Refresh"}
           </Button>
         </footer>
       )}

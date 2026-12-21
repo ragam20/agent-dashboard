@@ -16,7 +16,7 @@ export function ExcludedSessionsTable({
   mutation: Reimport;
   disabled: boolean;
 }) {
-  const { configuration } = useDashboard();
+  const { configuration, refreshing } = useDashboard();
   const [agent, setAgent] = useState("");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -58,7 +58,7 @@ export function ExcludedSessionsTable({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          {result.isFetching && <span role="status">Loading exclusions…</span>}
+          {result.isFetching && !refreshing && <span role="status">Loading exclusions…</span>}
           {result.isError && (
             <div role="alert">
               Could not refresh exclusions.{" "}

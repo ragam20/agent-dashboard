@@ -18,7 +18,7 @@ export function QueryState({
   group?: string;
   mode: "analytics" | "overview" | "list" | "detail" | "history";
 }) {
-  const { incomplete, reset } = useDashboard();
+  const { incomplete, reset, refreshing } = useDashboard();
   const status = isAxiosError(query.error) ? query.error.response?.status : null;
   if (
     (mode === "list" || mode === "overview" || mode === "analytics") &&
@@ -99,7 +99,7 @@ export function QueryState({
       </div>
     );
   }
-  if (query.isFetching)
+  if (query.isFetching && !refreshing)
     return (
       <span role="status" className="muted flex items-center gap-2 text-xs">
         <LoaderCircle size={14} className="motion-safe:animate-spin" />

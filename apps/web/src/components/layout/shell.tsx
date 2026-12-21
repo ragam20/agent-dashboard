@@ -19,6 +19,7 @@ import { paths } from "@/config/paths";
 import { dateKey, presets } from "@/lib/dates";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { AgentSelect } from "@/components/agent-select";
+import { LoadingScreen } from "@/components/loading-screen";
 import { Filters } from "@/components/filters";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -201,8 +202,9 @@ export function RefreshButton({ providers = false }: { providers?: boolean }) {
       title={label}
       onClick={() => void refresh()}
       disabled={refreshing}
+      focusableWhenDisabled
     >
-      <RefreshCw className={refreshing ? "motion-safe:animate-spin" : undefined} />
+      <RefreshCw />
     </Button>
   );
 }
@@ -236,7 +238,7 @@ function ReportControls({ path }: { path: string }) {
 export function Shell() {
   const { pathname } = useLocation();
   const { id } = useParams();
-  const { refreshFailed, period } = useDashboard();
+  const { refreshing, refreshFailed, period } = useDashboard();
   const page = pages.find(([path]) => path === pathname || (id && path === paths.sessions));
   const name = page?.[1] ?? "Page not found";
   const providers = pathname === paths.providers;
@@ -252,6 +254,10 @@ export function Shell() {
   });
   return (
     <div className="app-frame">
+      <LoadingScreen
+        active={refreshing}
+        message={providers ? "Refreshing providers…" : "Refreshing dashboard…"}
+      />
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>

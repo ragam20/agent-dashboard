@@ -253,6 +253,60 @@
   .form-error {
     @apply text-sm text-destructive;
   }
+  .loading-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 4px;
+    padding: 16px;
+    text-align: center;
+    overflow-wrap: anywhere;
+    background: var(--surface);
+    outline: none;
+    transition: opacity 120ms ease-out;
+  }
+  .loading-screen.is-refresh {
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
+    backdrop-filter: blur(4px);
+  }
+  .loading-screen[data-starting-style],
+  .loading-screen[data-ending-style] {
+    opacity: 0;
+  }
+  .loading-screen svg {
+    margin-bottom: 12px;
+    color: var(--primary);
+  }
+  .loading-screen p {
+    font-size: 13px;
+    color: var(--on-surface);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .loading-pulse {
+      stroke-dasharray: 1;
+      animation: draw-pulse linear infinite;
+    }
+    .loading-screen[data-ending-style] .loading-pulse {
+      animation-play-state: paused;
+    }
+  }
+  @keyframes draw-pulse {
+    from {
+      stroke-dashoffset: 1;
+    }
+    75%,
+    85% {
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+      opacity: 0;
+    }
+  }
   .app-frame {
     display: grid;
     grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
